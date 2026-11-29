@@ -30,6 +30,8 @@ export const ServerEvents = {
 
   checklistUpdated: 'checklist:updated',
 
+  notificationCreated: 'notification:created',
+
   messageCreated: 'message:created',
   activityCreated: 'activity:created',
 } as const;
