@@ -147,6 +147,26 @@ Mục có dạng `{ id, taskId, content, isDone, position, createdAt, updatedAt 
 | PATCH  | `/projects/:projectId/labels/:labelId` | `{ name?, color? }`                                                         |
 | DELETE | `/projects/:projectId/labels/:labelId` | Các thẻ đang gắn nhãn sẽ tăng `version` và được phát lại qua `task:updated` |
 
+## Thông báo
+
+Thông báo của chính người đăng nhập, không gắn với một dự án cụ thể nên đường dẫn không có `:projectId`. Danh sách mới nhất trước, tải theo đợt như các danh sách khác (`?limit=30&cursor=<nextCursor>`).
+
+| Method | Path                                  | Body / Query                          | Trả về                                          |
+| ------ | ------------------------------------- | ------------------------------------- | ----------------------------------------------- |
+| GET    | `/notifications`                      | `?unread=true`, `?limit=`, `?cursor=` | `{ items, nextCursor, unreadCount }`            |
+| GET    | `/notifications/unread-count`         |                                       | `{ count }`                                     |
+| PATCH  | `/notifications/:notificationId/read` |                                       | `{ notification }` (gọi lại không đổi `readAt`) |
+| POST   | `/notifications/read-all`             |                                       | `{ updated }`                                   |
+| DELETE | `/notifications/:notificationId`      |                                       | 204                                             |
+
+Mỗi thông báo có dạng `{ id, type, readAt, createdAt, meta, actor, project: { id, name }, task: { id, title } | null }`. `readAt = null` là chưa đọc. Các loại hiện có:
+
+- `task.assigned`: bạn được giao một thẻ (lúc tạo thẻ hoặc khi đổi người phụ trách sang bạn).
+- `comment.created`: có bình luận mới ở thẻ bạn phụ trách hoặc bạn tạo, `meta.preview` là 80 ký tự đầu của bình luận.
+- `invitation.accepted`: người bạn mời đã chấp nhận lời mời vào dự án.
+
+Không gửi thông báo cho chính người thực hiện thao tác, và không gửi cho người đã rời dự án. Khi thẻ hoặc dự án bị xóa thì các thông báo liên quan cũng bị xóa. Server đẩy thông báo mới qua sự kiện `notification:created`.
+
 ## Bình luận, chat, lịch sử
 
 Các danh sách sắp xếp mới nhất trước, tải theo đợt: `?limit=30&cursor=<nextCursor của lần trước>`. Kết quả có dạng `{ items, nextCursor }`, `nextCursor = null` nghĩa là hết.
