@@ -14,6 +14,8 @@ async function setup() {
   const { project, columns } = await createProject(a.agent);
   await addMember(a.agent, project.id, b);
   await addMember(a.agent, project.id, c);
+  // Mời thành viên đã sinh thông báo lời mời được chấp nhận, xóa đi để mỗi test bắt đầu từ hộp thư trống
+  await prisma.notification.deleteMany();
   emitted.length = 0;
   return { a, b, c, project, columns };
 }
