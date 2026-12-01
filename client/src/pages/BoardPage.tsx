@@ -27,6 +27,7 @@ import { ErrorMessage } from '../components/common/ErrorMessage';
 import { Spinner } from '../components/common/Spinner';
 import { InviteMemberDialog } from '../components/invitations/InviteMemberDialog';
 import { TaskDetail } from '../components/task/TaskDetail';
+import { VideoCallPanel } from '../components/video/VideoCallPanel';
 import { useBoard } from '../hooks/useBoard';
 import { useBoardRealtime } from '../hooks/useBoardRealtime';
 import { useDebounce } from '../hooks/useDebounce';
@@ -34,6 +35,7 @@ import type { Task } from '../types';
 import { findTask } from '../utils/boardState';
 import { parseFilter, writeFilter } from '../utils/boardFilter';
 import styles from './BoardPage.module.css';
+
 
 export function BoardPage() {
   // Route /projects/:projectId luôn có tham số này
@@ -327,6 +329,8 @@ export function BoardPage() {
           <button type="button" className={styles.toastClose} onClick={() => setMoveError(null)} aria-label="Đóng thông báo">
             ×
           </button>
+          {/* Cuộc gọi video 1-1 trong dự án */}
+          <VideoCallPanel key={projectId} projectId={projectId} />
         </div>
       )}
     </div>
