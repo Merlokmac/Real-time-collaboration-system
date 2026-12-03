@@ -95,6 +95,35 @@
   font-size: var(--font-size-md);
 }
 
+/* Tab Bình luận | Hoạt động */
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tab {
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.tab:hover {
+  color: var(--color-text);
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.tabpanel[hidden] {
+  display: none;
+}
+
 .meta {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);

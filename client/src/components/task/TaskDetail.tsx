@@ -27,10 +27,16 @@
  * muốn). Thẻ xuống cuối cột đích, dùng cùng moveTask với kéo thả (cần cho điện thoại và bàn phím).
  * Chuyển cột không đổi version nên không ảnh hưởng bản nháp.
  *
+ * Phần cuối chi tiết có hai tab: Bình luận | Hoạt động (lịch sử của riêng thẻ này, GET /activity?taskId=). Cả hai vùng luôn
+ * được mount, chỉ ẩn vùng không chọn bằng `hidden`: nếu bỏ mount CommentList khi sang tab Hoạt động thì chữ đang gõ trong
+ * ô bình luận, bản tạm "chưa gửi được" và cờ `commentUnsaved` (hỏi lại trước khi đóng) đều mất. Tab Hoạt động chỉ gọi
+ * API khi được mở lần đầu (xem useActivity). Tiêu đề khu bình luận nằm TRONG vùng của tab Bình luận, nên focus sau khi xóa
+ * bình luận (CommentList) vẫn đưa về được tiêu đề.
+ *
  * Chỉ render MỘT <Modal> ở cùng vị trí cho mọi trạng thái (đang tải, lỗi, không tìm thấy, đã tải), để hộp thoại
  * không bị dựng lại khi tải xong (giữ focus và chỗ trả focus khi đóng).
  */
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { ApiError, getErrorMessage, getFieldErrors } from '../../api/client';
 import { listMembers } from '../../api/members';
 import { getTask, type UpdateTaskInput } from '../../api/tasks';
@@ -38,6 +44,7 @@ import { changesBetween, useTaskDraft, type TaskChanges, type TaskDraft } from '
 import type { BoardColumn, Label, ProjectMember, Task } from '../../types';
 import { formatDateTime } from '../../utils/format';
 import { validateTaskTitle } from '../../utils/validation';
+import { ActivityFeed } from '../activity/ActivityFeed';
 import { Button } from '../common/Button';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { ErrorMessage } from '../common/ErrorMessage';
@@ -81,6 +88,12 @@ interface TaskDetailProps {
   deletedElsewhere: boolean;
 }
 
+type DetailTab = 'comments' | 'activity';
+const DETAIL_TABS: { id: DetailTab; label: string }[] = [
+  { id: 'comments', label: 'Bình luận' },
+  { id: 'activity', label: 'Hoạt động' },
+];
+
 type LoadState = { key: string; error: unknown | null };
 type MembersState = { key: string; items: ProjectMember[] | null };
 
@@ -113,6 +126,23 @@ export function TaskDetail({
   deletedElsewhere,
 }: TaskDetailProps) {
   const formId = useId();
+
+  // ---------- Tab Bình luận | Hoạt động ----------
+  const [activeTab, setActiveTab] = useState<DetailTab>('comments');
+  const tabRefs = useRef<Partial<Record<DetailTab, HTMLButtonElement | null>>>({});
+  /** Phím ←/→ (và Home/End) chuyển tab và đưa focus theo, như mẫu tab của WAI-ARIA. */
+  function handleTabKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let next: number;
+    if (e.key === 'ArrowRight') next = (index + 1) % DETAIL_TABS.length;
+    else if (e.key === 'ArrowLeft') next = (index - 1 + DETAIL_TABS.length) % DETAIL_TABS.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = DETAIL_TABS.length - 1;
+    else return;
+    e.preventDefault();
+    const tab = DETAIL_TABS[next].id;
+    setActiveTab(tab);
+    tabRefs.current[tab]?.focus();
+  }
 
   // ---------- Bản mới nhất ----------
   // TaskDetail được key theo taskId ở trang bảng, nên state này luôn thuộc đúng một thẻ
@@ -300,8 +330,13 @@ export function TaskDetail({
 
   function requestClose() {
     if (saving) return;
-    if (hasUnsaved) setConfirming('close');
-    else onClose();
+    if (hasUnsaved) {
+      // Nếu chặn đóng do bình luận chưa gửi mà đang ở tab Hoạt động → quay về tab Bình luận để người dùng thấy nội dung
+      if (commentUnsaved && activeTab !== 'comments') setActiveTab('comments');
+      setConfirming('close');
+    } else {
+      onClose();
+    }
   }
 
   // ---------- Nội dung hộp thoại theo trạng thái ----------
@@ -446,15 +481,54 @@ export function TaskDetail({
           <TaskDescriptionEditor taskId={task.id} descriptionText={task.descriptionText} />
         </section>
 
-        {/* Nằm NGOÀI <form> của bản nháp: gửi/sửa/xóa bình luận không đụng tới các trường thẻ */}
-        <CommentList
-          projectId={projectId}
-          taskId={taskId}
-          isOwner={isOwner}
-          roomJoinSeq={roomJoinSeq}
-          onUnsavedChange={setCommentUnsaved}
-          onTaskGone={handleCommentTaskGone}
-        />
+        <div className={styles.tabs} role="tablist" aria-label="Bình luận và hoạt động">
+          {DETAIL_TABS.map((tab, index) => (
+            <button
+              key={tab.id}
+              ref={(el) => {
+                tabRefs.current[tab.id] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`${formId}-tab-${tab.id}`}
+              className={styles.tab}
+              aria-selected={activeTab === tab.id}
+              aria-controls={`${formId}-panel-${tab.id}`}
+              tabIndex={activeTab === tab.id ? 0 : -1}
+              onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(e) => handleTabKeyDown(e, index)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Nằm NGOÀI <form> của bản nháp: gửi/sửa/xóa bình luận không đụng tới các trường thẻ. Luôn mount (xem đầu file). */}
+        <div
+          role="tabpanel"
+          id={`${formId}-panel-comments`}
+          aria-labelledby={`${formId}-tab-comments`}
+          className={styles.tabpanel}
+          hidden={activeTab !== 'comments'}
+        >
+          <CommentList
+            projectId={projectId}
+            taskId={taskId}
+            isOwner={isOwner}
+            roomJoinSeq={roomJoinSeq}
+            onUnsavedChange={setCommentUnsaved}
+            onTaskGone={handleCommentTaskGone}
+          />
+        </div>
+        <div
+          role="tabpanel"
+          id={`${formId}-panel-activity`}
+          aria-labelledby={`${formId}-tab-activity`}
+          className={styles.tabpanel}
+          hidden={activeTab !== 'activity'}
+        >
+          <ActivityFeed projectId={projectId} taskId={taskId} active={activeTab === 'activity'} roomJoinSeq={roomJoinSeq} />
+        </div>
 
         <p className={styles.meta}>
           Tạo lúc {formatDateTime(task.createdAt)} · Cập nhật lúc {formatDateTime(task.updatedAt)}
