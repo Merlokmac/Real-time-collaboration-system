@@ -6,6 +6,7 @@ import type { Ctx } from '../../middlewares/auth';
 import { realtime } from '../../realtime/bridge';
 import { ServerEvents } from '../../realtime/events';
 import { logActivity, publishActivity } from '../activity/activity.service';
+import { createNotifications, publishNotifications } from '../notifications/notifications.service';
 
 const INVITATION_TTL_DAYS = 7;
 
@@ -102,7 +103,7 @@ export async function cancelInvitation(ctx: Ctx, projectId: string, invitationId
 }
 
 export async function respond(ctx: Ctx, invitationId: string, accept: boolean) {
-  const { invitation, log } = await prisma.$transaction(async (tx) => {
+  const { invitation, log, notifications } = await prisma.$transaction(async (tx) => {
     const invitation = await tx.invitation.findFirst({
       where: { id: invitationId, inviteeId: ctx.userId },
       include: invitationInclude,
@@ -118,7 +119,7 @@ export async function respond(ctx: Ctx, invitationId: string, accept: boolean) {
     });
     if (updated.count === 0) throw badRequest('Lời mời đã được xử lý');
 
-    if (!accept) return { invitation, log: null };
+    if (!accept) return { invitation, log: null, notifications: [] };
 
     await tx.projectMember.upsert({
       where: { projectId_userId: { projectId: invitation.projectId, userId: ctx.userId } },
@@ -133,7 +134,16 @@ export async function respond(ctx: Ctx, invitationId: string, accept: boolean) {
       entityId: ctx.userId,
       meta: { name: invitation.invitee.name },
     });
-    return { invitation, log };
+    // Báo cho người đã mời biết lời mời được chấp nhận
+    const notifications = await createNotifications(tx, [
+      {
+        userId: invitation.inviterId,
+        actorId: ctx.userId,
+        type: 'invitation.accepted',
+        projectId: invitation.projectId,
+      },
+    ]);
+    return { invitation, log, notifications };
   });
 
   if (accept) {
@@ -143,6 +153,7 @@ export async function respond(ctx: Ctx, invitationId: string, accept: boolean) {
       role: 'MEMBER',
     });
     publishActivity(log);
+    await publishNotifications(notifications);
   }
   return { projectId: invitation.projectId, status: accept ? 'ACCEPTED' : 'DECLINED' };
 }

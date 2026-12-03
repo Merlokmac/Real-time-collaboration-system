@@ -6,6 +6,7 @@ import type { Ctx } from '../../middlewares/auth';
 import { realtime } from '../../realtime/bridge';
 import { ServerEvents } from '../../realtime/events';
 import { logActivity, publishActivity } from '../activity/activity.service';
+import { createNotifications, publishNotifications } from '../notifications/notifications.service';
 import { formatTask, taskInclude } from './tasks.format';
 
 export type CreateTaskInput = {
@@ -49,7 +50,7 @@ export async function getTask(projectId: string, taskId: string) {
 }
 
 export async function createTask(ctx: Ctx, projectId: string, input: CreateTaskInput) {
-  const { task, log } = await prisma.$transaction(async (tx) => {
+  const { task, log, notifications } = await prisma.$transaction(async (tx) => {
     const column = await tx.column.findFirst({ where: { id: input.columnId, projectId } });
     if (!column) throw notFound('Không tìm thấy cột');
     await assertAssignee(tx, projectId, input.assigneeId);
@@ -81,11 +82,15 @@ export async function createTask(ctx: Ctx, projectId: string, input: CreateTaskI
       entityId: created.id,
       meta: { title: created.title, columnName: column.name },
     });
-    return { task: formatTask(created), log };
+    const notifications = await createNotifications(tx, [
+      { userId: created.assigneeId, actorId: ctx.userId, type: 'task.assigned', projectId, taskId: created.id },
+    ]);
+    return { task: formatTask(created), log, notifications };
   });
 
   realtime.toProject(projectId, ServerEvents.taskCreated, task, ctx.socketId);
   publishActivity(log);
+  await publishNotifications(notifications);
   return task;
 }
 
@@ -96,7 +101,7 @@ export async function createTask(ctx: Ctx, projectId: string, input: CreateTaskI
 export async function updateTask(ctx: Ctx, projectId: string, taskId: string, input: UpdateTaskInput) {
   const { version, labelIds, ...fields } = input;
 
-  const { task, log } = await prisma.$transaction(async (tx) => {
+  const { task, log, notifications } = await prisma.$transaction(async (tx) => {
     const before = await loadTask(tx, projectId, taskId);
     await assertAssignee(tx, projectId, fields.assigneeId);
     await assertLabels(tx, projectId, labelIds);
@@ -128,11 +133,19 @@ export async function updateTask(ctx: Ctx, projectId: string, taskId: string, in
       entityId: taskId,
       meta: { title: after.title, changed },
     });
-    return { task: formatTask(after), log };
+    // Chỉ báo khi đổi sang người khác, sửa tiêu đề/hạn thì không gửi lại
+    const notifications = await createNotifications(
+      tx,
+      after.assigneeId !== before.assigneeId
+        ? [{ userId: after.assigneeId, actorId: ctx.userId, type: 'task.assigned', projectId, taskId }]
+        : [],
+    );
+    return { task: formatTask(after), log, notifications };
   });
 
   realtime.toProject(projectId, ServerEvents.taskUpdated, task, ctx.socketId);
   publishActivity(log);
+  await publishNotifications(notifications);
   return task;
 }
 

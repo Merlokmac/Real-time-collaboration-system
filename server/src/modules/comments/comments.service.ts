@@ -7,11 +7,15 @@ import type { Ctx } from '../../middlewares/auth';
 import { realtime } from '../../realtime/bridge';
 import { ServerEvents } from '../../realtime/events';
 import { recordActivity } from '../activity/activity.service';
+import { createNotifications, publishNotifications } from '../notifications/notifications.service';
 
 const commentInclude = { author: { select: publicUser } } satisfies Prisma.CommentInclude;
 
 async function assertTask(projectId: string, taskId: string) {
-  const task = await prisma.task.findFirst({ where: { id: taskId, projectId }, select: { id: true, title: true } });
+  const task = await prisma.task.findFirst({
+    where: { id: taskId, projectId },
+    select: { id: true, title: true, assigneeId: true, createdById: true },
+  });
   if (!task) throw notFound('Không tìm thấy công việc');
   return task;
 }
@@ -72,6 +76,21 @@ export async function createComment(
     entityId: taskId,
     meta: { title: task.title, commentId: comment.id },
   });
+
+  // Báo cho người phụ trách và người tạo thẻ (nếu khác người bình luận)
+  const recipients = [...new Set([task.assigneeId, task.createdById])];
+  const notifications = await createNotifications(
+    prisma,
+    recipients.map((userId) => ({
+      userId,
+      actorId: ctx.userId,
+      type: 'comment.created' as const,
+      projectId,
+      taskId,
+      meta: { preview: input.content.slice(0, 80) },
+    })),
+  );
+  await publishNotifications(notifications);
   return { comment, created: true };
 }
 

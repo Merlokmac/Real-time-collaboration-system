@@ -15,6 +15,7 @@ import { checklistRouter } from './modules/checklist/checklist.routes';
 import { messagesRouter } from './modules/messages/messages.routes';
 import { activityRouter } from './modules/activity/activity.routes';
 import { statsRouter } from './modules/stats/stats.routes';
+import { notificationsRouter } from './modules/notifications/notifications.routes';
 
 export const apiRouter = Router();
 
@@ -23,6 +24,7 @@ apiRouter.use('/auth', authRouter);
 apiRouter.use(requireAuth);
 apiRouter.use('/users', usersRouter);
 apiRouter.use('/invitations', myInvitationsRouter);
+apiRouter.use('/notifications', notificationsRouter);
 apiRouter.use('/projects', projectsRouter);
 
 const project = Router({ mergeParams: true });
