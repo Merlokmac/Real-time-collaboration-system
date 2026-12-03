@@ -104,6 +104,12 @@ export interface Board {
   filtered: boolean;
 }
 
+/** Một dòng của GET /users/me/tasks: thẻ kèm dự án và cột chứa nó */
+export interface MyTask extends Task {
+  project: { id: string; name: string };
+  column: { id: string; name: string; isDone: boolean };
+}
+
 /** Thứ tự thẻ trong từng cột, trả về sau khi kéo thẻ */
 export interface ColumnTaskOrder {
   columnId: string;
