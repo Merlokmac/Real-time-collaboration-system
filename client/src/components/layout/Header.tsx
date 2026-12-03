@@ -1,6 +1,6 @@
 /*
  * Thanh trên cùng của các trang đã đăng nhập.
- *   - Máy tính: logo | Dự án của tôi, Hồ sơ | avatar + tên | Đăng xuất
+ *   - Máy tính: logo | Dự án của tôi, Việc của tôi, Hồ sơ | avatar + tên | Đăng xuất
  *   - Điện thoại (≤ 640px): logo | avatar | nút ☰. Bấm ☰ mở bảng menu thả xuống;
  *     menu đóng khi chọn mục, bấm ra ngoài hoặc nhấn Esc.
  * Hai kiểu hiển thị do CSS quyết định (@media), JS chỉ giữ trạng thái mở/đóng của menu.
@@ -14,6 +14,7 @@ import styles from './Header.module.css';
 
 const NAV_ITEMS = [
   { to: '/projects', label: 'Dự án của tôi' },
+  { to: '/my-tasks', label: 'Việc của tôi' },
   { to: '/profile', label: 'Hồ sơ' },
 ];
 

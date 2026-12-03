@@ -4,6 +4,7 @@ import { AppLayout } from './components/layout/AppLayout';
 import { AuthProvider } from './context/AuthContext';
 import { BoardPage } from './pages/BoardPage';
 import { LoginPage } from './pages/LoginPage';
+import { MyTasksPage } from './pages/MyTasksPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProjectsPage } from './pages/ProjectsPage';
@@ -34,6 +35,7 @@ export default function App() {
                   path="/projects/:projectId"
                   element={<BoardPage />}
                 />
+                <Route path="/my-tasks" element={<MyTasksPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
               </Route>
             </Route>

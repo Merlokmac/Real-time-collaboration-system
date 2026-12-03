@@ -1,9 +1,11 @@
 /*
- * Khung chung cho mọi trang sau khi đăng nhập: Header ở trên, nội dung trang render vào <Outlet />.
+ * Khung chung cho mọi trang sau khi đăng nhập: Header ở trên, dải cảnh báo mất kết nối realtime, nội dung trang
+ * render vào <Outlet />.
  * Dùng làm "layout route" trong App.tsx nên Header không bị mount lại khi chuyển trang.
  */
 import type { ReactNode } from 'react';
 import { Outlet } from 'react-router-dom';
+import { ConnectionBanner } from './ConnectionBanner';
 import { Header } from './Header';
 import styles from './AppLayout.module.css';
 
@@ -11,6 +13,7 @@ export function AppLayout() {
   return (
     <div className={styles.shell}>
       <Header />
+      <ConnectionBanner />
       <main className={styles.main}>
         <Outlet />
       </main>
