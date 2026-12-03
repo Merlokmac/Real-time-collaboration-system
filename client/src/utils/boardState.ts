@@ -247,6 +247,26 @@ export function applyTaskOrder(board: Board, orders: ColumnTaskOrder[], movedTas
   };
 }
 
+/**
+ * Bỏ người phụ trách của các thẻ `taskIds` (sự kiện member:removed: thành viên bị xóa/rời dự án, server chuyển thẻ của họ
+ * về "chưa giao"). Server tăng version và còn phát task:updated cho từng thẻ; hàm này chỉ để giao diện đổi NGAY, nên cố ý
+ * KHÔNG đụng `version` (refreshTaskContent áp version mới sau đó). Idempotent; không thẻ nào đổi thì trả nguyên board.
+ */
+export function unassignTasks(board: Board, taskIds: string[]): Board {
+  if (taskIds.length === 0) return board;
+  const ids = new Set(taskIds);
+  let changed = false;
+  const columns = board.columns.map((column) => {
+    if (!column.tasks.some((t) => ids.has(t.id) && (t.assigneeId !== null || t.assignee !== null))) return column;
+    changed = true;
+    return {
+      ...column,
+      tasks: column.tasks.map((t) => (ids.has(t.id) ? { ...t, assigneeId: null, assignee: null } : t)),
+    };
+  });
+  return changed ? { ...board, columns } : board;
+}
+
 // ---------- Nhãn ----------
 
 /**

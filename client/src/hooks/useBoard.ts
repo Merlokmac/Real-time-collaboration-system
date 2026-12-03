@@ -24,9 +24,9 @@ import { ApiError } from '../api/client';
 import { getBoard, type BoardFilter } from '../api/board';
 import * as columnsApi from '../api/columns';
 import * as labelsApi from '../api/labels';
-import { getProject } from '../api/projects';
+import { getProject, type UpdatedProject } from '../api/projects';
 import * as tasksApi from '../api/tasks';
-import type { Board, ColumnTaskOrder, Project, Task } from '../types';
+import type { Board, ColumnTaskOrder, Project, ProjectRole, Task } from '../types';
 import {
   addColumn,
   applyTaskOrder,
@@ -146,6 +146,25 @@ export function useBoard(projectId: string, filter: BoardFilter) {
   /** Áp một hàm thuần lên board hiện tại. Chưa tải xong hoặc đang lỗi thì bỏ qua. */
   const applyUpdate = useCallback((updater: BoardUpdater) => {
     setData((prev) => (prev?.board ? { ...prev, board: updater(prev.board) } : prev));
+  }, []);
+
+  /**
+   * Áp bản dự án mới (kết quả PATCH /projects/:id của mình, hoặc sự kiện project:updated của người khác).
+   * Cả hai đều là bản ghi THÔ, không có `role` và `memberCount` (xem backend-issues.md mục 1), nên GỘP vào bản đang có
+   * thay vì thay thế, nếu không vai trò sẽ mất và nút "Cài đặt" biến mất. Bản cũ hơn (`updatedAt` nhỏ hơn) thì bỏ qua,
+   * để sự kiện về muộn không ghi đè kết quả mới hơn. Idempotent.
+   */
+  const applyProjectUpdate = useCallback((updated: UpdatedProject) => {
+    setProjectData((prev) => {
+      if (!prev?.project || prev.project.id !== updated.id) return prev;
+      if (Date.parse(updated.updatedAt) < Date.parse(prev.project.updatedAt)) return prev;
+      return { ...prev, project: { ...prev.project, ...updated } };
+    });
+  }, []);
+
+  /** Vai trò của MÌNH đổi (member:role_changed, ví dụ được/mất quyền chủ dự án): đổi ngay không cần tải lại. */
+  const applyProjectRole = useCallback((role: ProjectRole) => {
+    setProjectData((prev) => (prev?.project && prev.project.role !== role ? { ...prev, project: { ...prev.project, role } } : prev));
   }, []);
 
   // ---------- Thao tác: gọi API xong mới đổi state ----------
@@ -414,6 +433,8 @@ export function useBoard(projectId: string, filter: BoardFilter) {
     reload,
     retry,
     applyUpdate,
+    applyProjectUpdate,
+    applyProjectRole,
     createColumn,
     renameColumn,
     setColumnDone,
