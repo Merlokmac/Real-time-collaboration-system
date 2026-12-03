@@ -142,6 +142,29 @@ export interface Comment {
 }
 
 
+// ---------- Lịch sử hoạt động ----------
+
+/** Loại đối tượng của một dòng lịch sử (activity.service.ts `ActivityInput.entityType`) */
+export type ActivityEntityType = 'project' | 'member' | 'invitation' | 'column' | 'task' | 'label' | 'comment';
+
+/**
+ * Một dòng lịch sử hoạt động của dự án (GET /projects/:id/activity và sự kiện `activity:created`).
+ * Bình luận và checklist ghi với entityType `task` (entityId = id thẻ) nên lọc theo thẻ lấy được cả hai.
+ */
+export interface ActivityLog {
+  id: string;
+  projectId: string;
+  actorId: string;
+  actor: User;
+  /** Ví dụ "task.moved"; giữ `string` để không vỡ khi backend thêm action mới */
+  action: string;
+  entityType: ActivityEntityType;
+  entityId: string;
+  /** Dữ liệu kèm theo, tùy action (xem utils/formatActivity.ts); có thể null */
+  meta: Record<string, unknown> | null;
+  createdAt: IsoDateString;
+}
+
 /** Danh sách phân trang cursor: mới nhất trước, nextCursor = null là hết */
 export interface Paginated<T> {
   items: T[];
