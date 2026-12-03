@@ -1,10 +1,16 @@
 /*
  * Trang bảng cao đúng phần còn lại dưới Header, để chỉ vùng bảng cuộn (không cuộn cả trang).
  * Trừ thêm 1px là viền dưới của Header (nằm ngoài --header-height).
+ *
+ * Cách chính: AppLayout (nhờ data-fill-viewport trên phần tử gốc) đặt khung 100dvh + .main flex column, nên `flex: 1;
+ * min-height: 0` cho trang chiếm đúng phần còn lại dưới Header VÀ dải ConnectionBanner (khi có). `height: calc(...)`
+ * chỉ còn là phương án dự phòng cho trình duyệt chưa hiểu :has() (không trừ được chiều cao dải cảnh báo).
  */
 .page {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-height: 0;
   height: calc(100vh - var(--header-height) - 1px);
   height: calc(100dvh - var(--header-height) - 1px);
 }

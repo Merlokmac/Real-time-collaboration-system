@@ -15,6 +15,14 @@
  *     Người dùng chọn "Dùng bản mới" hoặc "Gửi lại bản của tôi" (gửi lại với version mới). Không ghi đè âm thầm.
  *   - Đóng khi còn thay đổi chưa lưu → hỏi lại.
  *
+ * Bình luận chưa gửi: ô soạn có chữ, đang sửa bình luận, hoặc còn bản tạm đều có thể mất khi đóng hộp. CommentList báo
+ * qua `onUnsavedChange` vào state `commentUnsaved`, RIÊNG với `draft.dirty` (bản nháp trường thẻ, nút Lưu/Hủy thay đổi
+ * và hook useTaskDraft dựa vào nó; bình luận nằm ngoài form nên không được làm nó "bẩn"). Chỉ `requestClose` đọc cả hai.
+ *
+ * Thẻ bị xóa khi đang mở (người khác xóa: prop `deletedElsewhere`; hoặc gửi bình luận nhận 404): báo rõ. Nếu còn thứ
+ * chưa lưu (bản nháp, bình luận) thì GIỮ nguyên nội dung để người dùng chép, chỉ khóa chỉnh sửa; nếu không còn gì
+ * thì chuyển sang màn "không tìm thấy" như khi mở thẻ đã mất.
+ *
  * Chuyển cột: chọn cột rồi bấm "Chuyển" (không gọi API ngay khi đổi ô chọn, vì phím ↑/↓ có thể đổi giá trị ngoài ý
  * muốn). Thẻ xuống cuối cột đích, dùng cùng moveTask với kéo thả (cần cho điện thoại và bàn phím).
  * Chuyển cột không đổi version nên không ảnh hưởng bản nháp.
@@ -35,6 +43,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { ErrorMessage } from '../common/ErrorMessage';
 import { Modal } from '../common/Modal';
 import { Spinner } from '../common/Spinner';
+import { CommentList } from './CommentList';
 import { TaskDescriptionEditor } from './TaskDescriptionEditor';
 import { TaskFields } from './TaskFields';
 import { VersionConflict } from './VersionConflict';
@@ -62,6 +71,14 @@ interface TaskDetailProps {
   onMove: (taskId: string, toColumnId: string) => Promise<Task | undefined>;
   onDelete: (taskId: string) => Promise<void>;
   onClose: () => void;
+  /** Chủ dự án: được xóa bình luận của người khác */
+  isOwner: boolean;
+  /** Tăng mỗi khi socket vừa vào xong phòng dự án: khu bình luận tải lại để bù sự kiện đã lỡ */
+  roomJoinSeq: number;
+  /** Tăng mỗi khi danh sách thành viên dự án đổi (có người vào / bị xóa): tải lại danh sách chọn người làm */
+  membersVersion: number;
+  /** Thẻ này vừa bị người khác xóa (socket task:deleted) */
+  deletedElsewhere: boolean;
 }
 
 type LoadState = { key: string; error: unknown | null };
@@ -90,6 +107,10 @@ export function TaskDetail({
   onMove,
   onDelete,
   onClose,
+  isOwner,
+  roomJoinSeq,
+  membersVersion,
+  deletedElsewhere,
 }: TaskDetailProps) {
   const formId = useId();
 
@@ -134,11 +155,13 @@ export function TaskDetail({
     listMembers(projectId, { signal: controller.signal })
       .then((items) => setMembersState({ key: projectId, items }))
       .catch(() => {
-        // Không tải được thì ô chọn chỉ còn "Chưa giao" và người đang được giao; vẫn sửa được các trường khác
-        if (!controller.signal.aborted) setMembersState({ key: projectId, items: [] });
+        // Không tải được thì ô chọn chỉ còn "Chưa giao" và người đang được giao; vẫn sửa được các trường khác.
+        // Tải LẠI (membersVersion đổi) mà lỗi thì giữ danh sách đang có, không làm trống ô chọn.
+        if (!controller.signal.aborted) setMembersState((prev) => (prev?.key === projectId ? prev : { key: projectId, items: [] }));
       });
     return () => controller.abort();
-  }, [projectId]);
+    // membersVersion chỉ để tải lại khi có người vào / bị xóa khỏi dự án
+  }, [projectId, membersVersion]);
   const members = membersState?.key === projectId ? membersState.items : null;
 
   // ---------- Sửa thẻ ----------
@@ -202,6 +225,8 @@ export function TaskDetail({
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    // Thẻ đã bị xóa: ô tiêu đề chỉ đọc vẫn nhận Enter, không để nó gửi PATCH (chắc chắn 404)
+    if (goneNotice) return;
     if (draft.base) void save(draft.base.version, draft.changes);
   }
 
@@ -220,6 +245,31 @@ export function TaskDetail({
   function resubmit() {
     if (conflict) void save(conflict.version, pending);
   }
+
+  // ---------- Bình luận chưa gửi, thẻ bị xóa ----------
+  // Cờ riêng, KHÔNG gộp vào draft.dirty (xem đầu file)
+  const [commentUnsaved, setCommentUnsaved] = useState(false);
+  // Gửi bình luận nhận 404: thẻ đã bị xóa (hoặc mình mất quyền). Khác `deletedElsewhere`: lúc này ô soạn vừa được trả
+  // lại chữ nên TUYỆT ĐỐI không đổi sang màn "không tìm thấy" (sẽ làm mất chữ); chỉ báo và khóa chỉnh sửa.
+  const [commentGone, setCommentGone] = useState(false);
+  const handleCommentTaskGone = () => {
+    setCommentGone(true);
+    onGone(taskId);
+  };
+  const hasUnsaved = draft.dirty || commentUnsaved;
+  const goneNotice = deletedElsewhere
+    ? 'Công việc này vừa bị xóa bởi người khác.'
+    : commentGone
+      ? 'Công việc đã bị xóa hoặc bạn không còn quyền.'
+      : null;
+  // Lúc thẻ bị xóa mà đang còn thứ chưa lưu thì GIỮ nguyên nội dung cho tới khi người dùng tự đóng ("dính"): nếu cứ
+  // theo `hasUnsaved` thì có khoảnh khắc nó tạm về false (ví dụ vừa bấm gửi bình luận, bản tạm bị bỏ trước khi ô soạn
+  // kịp nhận lại chữ) làm hộp đổi sang màn "không tìm thấy" và mất chữ. Đổi state ngay lúc render là cách React
+  // khuyến nghị cho state dẫn xuất (cùng cách dùng ở BoardPage).
+  const [keepContentAfterDelete, setKeepContentAfterDelete] = useState(false);
+  if (deletedElsewhere && hasUnsaved && !keepContentAfterDelete) setKeepContentAfterDelete(true);
+  // Có người khác vừa xóa thẻ và mình không còn gì để giữ → màn "không tìm thấy"
+  const showGoneScreen = notFound || (deletedElsewhere && !hasUnsaved && !keepContentAfterDelete);
 
   // ---------- Chuyển cột, xóa, đóng ----------
   const [targetColumnId, setTargetColumnId] = useState<string | null>(null);
@@ -250,7 +300,7 @@ export function TaskDetail({
 
   function requestClose() {
     if (saving) return;
-    if (draft.dirty) setConfirming('close');
+    if (hasUnsaved) setConfirming('close');
     else onClose();
   }
 
@@ -260,9 +310,9 @@ export function TaskDetail({
   let body: ReactNode;
   let footer: ReactNode;
 
-  if (notFound) {
+  if (showGoneScreen) {
     title = 'Không tìm thấy công việc';
-    body = <p>Công việc không còn tồn tại hoặc bạn không còn quyền xem.</p>;
+    body = <p>{deletedElsewhere ? 'Công việc này vừa bị xóa bởi người khác.' : 'Công việc không còn tồn tại hoặc bạn không còn quyền xem.'}</p>;
     footer = <Button onClick={onClose}>Đóng</Button>;
   } else if (!task || !draft.values) {
     title = 'Chi tiết công việc';
@@ -284,10 +334,13 @@ export function TaskDetail({
 
     footer = (
       <div className={styles.footer}>
-        <Button variant="ghost" className={styles.delete} onClick={() => setConfirming('delete')} disabled={saving}>
-          Xóa công việc
-        </Button>
-        {draft.dirty && !conflict ? (
+        {/* Thẻ đã bị xóa: không còn xóa/lưu được, chỉ đóng */}
+        {!goneNotice && (
+          <Button variant="ghost" className={styles.delete} onClick={() => setConfirming('delete')} disabled={saving}>
+            Xóa công việc
+          </Button>
+        )}
+        {draft.dirty && !conflict && !goneNotice ? (
           <>
             <Button variant="secondary" onClick={discardChanges} disabled={saving}>
               Hủy thay đổi
@@ -306,6 +359,12 @@ export function TaskDetail({
 
     body = (
       <div className={styles.content}>
+        {goneNotice && (
+          <p className={styles.goneNotice} role="alert">
+            {goneNotice}
+            {(hasUnsaved || keepContentAfterDelete) && ' Nội dung bạn đang soạn vẫn còn ở đây để bạn sao chép.'}
+          </p>
+        )}
         {loading && (
           <p className={styles.syncing} role="status">
             <Spinner size="sm" /> Đang tải bản mới nhất…
@@ -328,7 +387,7 @@ export function TaskDetail({
             id={`${formId}-column`}
             className={styles.select}
             value={selectedColumnId}
-            disabled={moving}
+            disabled={moving || goneNotice !== null}
             onChange={(e) => setTargetColumnId(e.target.value)}
           >
             {columns.map((c) => (
@@ -338,7 +397,7 @@ export function TaskDetail({
               </option>
             ))}
           </select>
-          {selectedColumnId !== task.columnId && (
+          {selectedColumnId !== task.columnId && !goneNotice && (
             <Button variant="secondary" onClick={() => void handleMove()} loading={moving}>
               Chuyển
             </Button>
@@ -374,6 +433,7 @@ export function TaskDetail({
             onCreateLabel={handleCreateLabel}
             titleError={titleError}
             disabled={saving || conflict !== null}
+            readOnly={goneNotice !== null}
             onChange={draft.setField}
           />
         </form>
@@ -385,6 +445,16 @@ export function TaskDetail({
           </h3>
           <TaskDescriptionEditor taskId={task.id} descriptionText={task.descriptionText} />
         </section>
+
+        {/* Nằm NGOÀI <form> của bản nháp: gửi/sửa/xóa bình luận không đụng tới các trường thẻ */}
+        <CommentList
+          projectId={projectId}
+          taskId={taskId}
+          isOwner={isOwner}
+          roomJoinSeq={roomJoinSeq}
+          onUnsavedChange={setCommentUnsaved}
+          onTaskGone={handleCommentTaskGone}
+        />
 
         <p className={styles.meta}>
           Tạo lúc {formatDateTime(task.createdAt)} · Cập nhật lúc {formatDateTime(task.updatedAt)}
@@ -415,13 +485,16 @@ export function TaskDetail({
       )}
       {confirming === 'close' && (
         <ConfirmDialog
-          title="Bỏ thay đổi chưa lưu?"
-          confirmLabel="Bỏ thay đổi"
+          title={commentUnsaved ? (draft.dirty ? 'Bỏ nội dung chưa lưu?' : 'Bỏ bình luận chưa gửi?') : 'Bỏ thay đổi chưa lưu?'}
+          confirmLabel={commentUnsaved && !draft.dirty ? 'Bỏ bình luận' : 'Bỏ thay đổi'}
           danger
           onCancel={() => setConfirming(null)}
           onConfirm={async () => onClose()}
         >
-          Các thay đổi bạn vừa sửa sẽ bị mất.
+          {/* Nói rõ phần nào sẽ mất: bình luận chưa gửi là chữ đang soạn, đang sửa dở, hoặc chưa gửi được */}
+          {commentUnsaved && draft.dirty && 'Các thay đổi của công việc và bình luận chưa gửi của bạn sẽ bị mất.'}
+          {commentUnsaved && !draft.dirty && 'Bình luận bạn đang soạn, đang sửa hoặc chưa gửi được sẽ bị mất.'}
+          {!commentUnsaved && 'Các thay đổi bạn vừa sửa sẽ bị mất.'}
         </ConfirmDialog>
       )}
     </>

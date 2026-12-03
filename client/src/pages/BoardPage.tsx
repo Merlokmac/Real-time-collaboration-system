@@ -12,7 +12,9 @@
  *   - URL có ?q=&assignee=&label=&overdue=1 → bộ lọc bảng (BoardFilters). URL là nguồn sự thật; mọi thay đổi URL
  *     (mở/đóng thẻ, đổi lọc, ghi ô tìm kiếm sau debounce) đi qua MỘT hàm `updateParams`, xem comment ở đó.
  *   - realtime (useBoardRealtime): thay đổi của người khác hiện ngay; bị xóa khỏi dự án → về Dự án của tôi
- *   - khung chat bên phải (ChatPanel của Người 3), mời thành viên (chỉ chủ dự án)
+ *   - khung chat bên phải (ChatPanel của Người 3), mời thành viên và cài đặt dự án (chỉ chủ dự án)
+ *   - sự kiện dự án/thành viên (useBoardRealtime): đổi tên dự án, đổi vai trò của mình (nút chủ dự án hiện/ẩn ngay),
+ *     thành viên bị xóa (danh sách người làm tải lại), thẻ đang mở bị người khác xóa (TaskDetail báo)
  *
  * Không dùng PageContainer: bảng phải chiếm hết chiều ngang và chiều cao còn lại để cuộn ngang.
  */
@@ -27,11 +29,13 @@ import { Button } from '../components/common/Button';
 import { ErrorMessage } from '../components/common/ErrorMessage';
 import { Spinner } from '../components/common/Spinner';
 import { InviteMemberDialog } from '../components/invitations/InviteMemberDialog';
+import { ProjectSettingsModal } from '../components/project/ProjectSettingsModal';
 import { TaskDetail } from '../components/task/TaskDetail';
+import { useAuth } from '../hooks/useAuth';
 import { useBoard } from '../hooks/useBoard';
 import { useBoardRealtime } from '../hooks/useBoardRealtime';
 import { useDebounce } from '../hooks/useDebounce';
-import type { Task } from '../types';
+import type { ProjectRole, Task } from '../types';
 import { findTask } from '../utils/boardState';
 import { parseFilter, writeFilter } from '../utils/boardFilter';
 import styles from './BoardPage.module.css';
@@ -60,6 +64,8 @@ export function BoardPage() {
     reload,
     retry,
     applyUpdate,
+    applyProjectUpdate,
+    applyProjectRole,
     createColumn,
     renameColumn,
     setColumnDone,
@@ -83,6 +89,12 @@ export function BoardPage() {
   const [chatOpen, setChatOpen] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [managingLabels, setManagingLabels] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { user } = useAuth();
+  // Tăng khi có người vào / bị xóa khỏi dự án: các nơi giữ bản sao danh sách thành viên (chi tiết thẻ, bộ lọc) tải lại
+  const [membersVersion, setMembersVersion] = useState(0);
+  // Thẻ vừa bị NGƯỜI KHÁC xóa (socket task:deleted); chỉ có nghĩa khi trùng thẻ đang mở (`?task=`)
+  const [deletedTaskId, setDeletedTaskId] = useState<string | null>(null);
 
   // Thông báo lỗi kéo thả tự ẩn sau 6 giây (vẫn có nút đóng)
   useEffect(() => {
@@ -225,7 +237,19 @@ export function BoardPage() {
     [deleteLabel, handleLabelDeleted],
   );
 
-  useBoardRealtime({
+  /** Vai trò của mình vừa đổi. Mất quyền chủ dự án thì đóng các hộp chỉ dành cho chủ dự án đang mở. */
+  const handleSelfRoleChanged = useCallback(
+    (role: ProjectRole) => {
+      applyProjectRole(role);
+      if (role !== 'OWNER') {
+        setInviting(false);
+        setSettingsOpen(false);
+      }
+    },
+    [applyProjectRole],
+  );
+
+  const { roomJoinSeq } = useBoardRealtime({
     projectId,
     ready: board !== null,
     partial: boardPartial,
@@ -235,6 +259,11 @@ export function BoardPage() {
     // Bị chủ dự án xóa khỏi dự án trong lúc đang xem
     onAccessRevoked: () => navigate('/projects', { replace: true }),
     onLabelDeleted: handleLabelDeleted,
+    currentUserId: user?.id,
+    onProjectUpdated: applyProjectUpdate,
+    onSelfRoleChanged: handleSelfRoleChanged,
+    onMembersChanged: () => setMembersVersion((v) => v + 1),
+    onTaskDeleted: setDeletedTaskId,
   });
 
   const handleCreateTask = useCallback(
@@ -283,7 +312,7 @@ export function BoardPage() {
   const isOwner = project.role === 'OWNER';
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-fill-viewport>
       <div className={styles.toolbar}>
         <Link to="/projects" className={styles.back} aria-label="Về Dự án của tôi" title="Về Dự án của tôi">
           ←
@@ -295,6 +324,11 @@ export function BoardPage() {
           {isOwner && (
             <Button variant="secondary" onClick={() => setInviting(true)}>
               Mời thành viên
+            </Button>
+          )}
+          {isOwner && (
+            <Button variant="secondary" onClick={() => setSettingsOpen(true)}>
+              Cài đặt
             </Button>
           )}
           <Button variant="secondary" onClick={() => setManagingLabels(true)}>
@@ -319,6 +353,7 @@ export function BoardPage() {
         error={filterError}
         onRetry={reload}
         notice={notice}
+        membersVersion={membersVersion}
       />
 
       <div className={styles.body}>
@@ -349,7 +384,17 @@ export function BoardPage() {
         </aside>
       </div>
 
-      {inviting && <InviteMemberDialog projectId={projectId} onClose={() => setInviting(false)} />}
+      {inviting && isOwner && <InviteMemberDialog projectId={projectId} onClose={() => setInviting(false)} />}
+
+      {settingsOpen && isOwner && (
+        <ProjectSettingsModal
+          project={project}
+          onSaved={applyProjectUpdate}
+          // Xóa xong: sự kiện project:deleted cũng đưa về đây; navigate hai lần cùng đích là vô hại
+          onDeleted={() => navigate('/projects', { replace: true })}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       {managingLabels && (
         <LabelManager
@@ -379,6 +424,10 @@ export function BoardPage() {
           onMove={moveTaskToEnd}
           onDelete={deleteTask}
           onClose={closeTask}
+          isOwner={isOwner}
+          roomJoinSeq={roomJoinSeq}
+          membersVersion={membersVersion}
+          deletedElsewhere={deletedTaskId === openTaskId}
         />
       )}
 

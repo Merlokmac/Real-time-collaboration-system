@@ -20,12 +20,21 @@ interface TaskFieldsProps {
   /** Tạo nhãn mới và gắn vào bản nháp (do TaskDetail lo) */
   onCreateLabel: (name: string, color: string) => Promise<void>;
   titleError?: string;
+  /** Khóa hẳn mọi trường (đang lưu, đang xung đột). Ô tiêu đề disabled thì trình duyệt không cho bôi đen/chép chữ. */
   disabled?: boolean;
+  /**
+   * Chỉ đọc (thẻ đã bị xóa): ô tiêu đề dùng `readOnly` (vẫn bôi đen và Ctrl+C được, khác `disabled`) để người dùng chép
+   * bản nháp; mọi control tương tác còn lại (người phụ trách, hạn, nhãn) bị khóa. Ô ngày không có `readOnly` thật
+   * nên dùng disabled.
+   */
+  readOnly?: boolean;
   onChange: <K extends keyof TaskDraft>(key: K, value: TaskDraft[K]) => void;
 }
 
-export function TaskFields({ values, members, currentAssignee, labels, onCreateLabel, titleError, disabled, onChange }: TaskFieldsProps) {
+export function TaskFields({ values, members, currentAssignee, labels, onCreateLabel, titleError, disabled, readOnly, onChange }: TaskFieldsProps) {
   const id = useId();
+  // Control tương tác: khóa cả khi disabled lẫn khi chỉ đọc
+  const locked = disabled || readOnly;
   const [creatingLabel, setCreatingLabel] = useState(false);
   const newLabelButtonRef = useRef<HTMLButtonElement>(null);
   // Đóng form "+ Nhãn mới" thì trả focus về nút. Phải đợi render xong (nút chỉ mới được dựng lại sau khi form đóng)
@@ -68,6 +77,7 @@ export function TaskFields({ values, members, currentAssignee, labels, onCreateL
           value={values.title}
           maxLength={LIMITS.taskTitleMax}
           disabled={disabled}
+          readOnly={readOnly}
           aria-invalid={titleError ? true : undefined}
           aria-describedby={titleError ? `${id}-title-error` : undefined}
           onChange={(e) => onChange('title', e.target.value)}
@@ -88,7 +98,7 @@ export function TaskFields({ values, members, currentAssignee, labels, onCreateL
             id={`${id}-assignee`}
             className={styles.input}
             value={values.assigneeId ?? ''}
-            disabled={disabled}
+            disabled={locked}
             onChange={(e) => onChange('assigneeId', e.target.value || null)}
           >
             <option value="">Chưa giao</option>
@@ -111,14 +121,14 @@ export function TaskFields({ values, members, currentAssignee, labels, onCreateL
               type="date"
               className={styles.input}
               value={values.dueDate}
-              disabled={disabled}
+              disabled={locked}
               onChange={(e) => onChange('dueDate', e.target.value)}
             />
             {values.dueDate && (
               <button
                 type="button"
                 className={styles.clear}
-                disabled={disabled}
+                disabled={locked}
                 onClick={() => onChange('dueDate', '')}
                 aria-label="Bỏ hạn hoàn thành"
                 title="Bỏ hạn"
@@ -130,7 +140,7 @@ export function TaskFields({ values, members, currentAssignee, labels, onCreateL
         </div>
       </div>
 
-      <fieldset className={styles.field} disabled={disabled}>
+      <fieldset className={styles.field} disabled={locked}>
         <legend className={styles.label}>Nhãn</legend>
         {labels.length === 0 ? (
           <p className={styles.hint}>Dự án chưa có nhãn nào. Bạn có thể tạo nhãn đầu tiên ngay bên dưới.</p>

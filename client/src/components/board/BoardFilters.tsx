@@ -42,6 +42,8 @@ interface BoardFiltersProps {
   onRetry: () => void;
   /** Thông báo ngắn (ví dụ "Đã tạo thẻ. Thẻ có thể đang bị bộ lọc ẩn.") */
   notice: string | null;
+  /** Tăng mỗi khi danh sách thành viên dự án đổi (có người vào / bị xóa): tải lại danh sách người làm */
+  membersVersion: number;
 }
 
 type MembersState = { projectId: string; items: ProjectMember[] | null };
@@ -59,6 +61,7 @@ export function BoardFilters({
   error,
   onRetry,
   notice,
+  membersVersion,
 }: BoardFiltersProps) {
   const id = useId();
   const [open, setOpen] = useState(false); // chỉ có tác dụng ở điện thoại
@@ -74,10 +77,12 @@ export function BoardFilters({
     listMembers(projectId, { signal: controller.signal })
       .then((items) => setMembersState({ projectId, items }))
       .catch(() => {
-        if (!controller.signal.aborted) setMembersState({ projectId, items: [] });
+        // Tải LẠI (membersVersion đổi) mà lỗi thì giữ danh sách đang có, không làm trống ô chọn
+        if (!controller.signal.aborted) setMembersState((prev) => (prev?.projectId === projectId ? prev : { projectId, items: [] }));
       });
     return () => controller.abort();
-  }, [projectId]);
+    // membersVersion chỉ để tải lại khi có người vào / bị xóa khỏi dự án
+  }, [projectId, membersVersion]);
   const members = membersState?.projectId === projectId ? membersState.items : null;
 
   const assigneeValue = filter.assigneeId ?? '';

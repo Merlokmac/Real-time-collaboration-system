@@ -44,8 +44,15 @@
   box-shadow: var(--focus-ring);
 }
 
-.input:disabled {
+.input:disabled,
+.input[readonly] {
   background: var(--color-surface-muted);
+}
+
+/* Chỉ đọc vẫn focus/bôi đen được: bỏ vòng focus "đang nhập" để không gợi ý là sửa được */
+.input[readonly]:focus {
+  border-color: var(--color-border-strong);
+  box-shadow: none;
 }
 
 .invalid {
