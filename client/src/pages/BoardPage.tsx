@@ -12,15 +12,20 @@
  *   - URL có ?q=&assignee=&label=&overdue=1 → bộ lọc bảng (BoardFilters). URL là nguồn sự thật; mọi thay đổi URL
  *     (mở/đóng thẻ, đổi lọc, ghi ô tìm kiếm sau debounce) đi qua MỘT hàm `updateParams`, xem comment ở đó.
  *   - realtime (useBoardRealtime): thay đổi của người khác hiện ngay; bị xóa khỏi dự án → về Dự án của tôi
- *   - khung chat bên phải (ChatPanel của Người 3), mời thành viên và cài đặt dự án (chỉ chủ dự án)
+ *   - khung phụ bên phải (drawer) có các tab Trò chuyện (ChatPanel của Người 3) | Thành viên (MembersPanel) | Hoạt động (ActivityFeed); mời thành
+ *     viên và cài đặt dự án (chỉ chủ dự án). Cả các panel luôn mount, chỉ ẩn bằng `hidden`: ChatPanel không mất tin
+ *     nhắn / danh sách online khi chuyển tab hoặc đóng khung, MembersPanel nhận sự kiện member:* kể cả khi đang đóng,
+ *     ActivityFeed chỉ bắt đầu tải khi tab Hoạt động được mở lần đầu rồi giữ listener realtime từ đó.
+ *     Mỗi panel có `key={projectId}` nên đổi dự án là dựng lại từ đầu, không sót dữ liệu của dự án cũ.
  *   - sự kiện dự án/thành viên (useBoardRealtime): đổi tên dự án, đổi vai trò của mình (nút chủ dự án hiện/ẩn ngay),
  *     thành viên bị xóa (danh sách người làm tải lại), thẻ đang mở bị người khác xóa (TaskDetail báo)
  *
  * Không dùng PageContainer: bảng phải chiếm hết chiều ngang và chiều cao còn lại để cuộn ngang.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError, getErrorMessage } from '../api/client';
+import { ActivityFeed } from '../components/activity/ActivityFeed';
 import { Board } from '../components/board/Board';
 import { BoardFilters } from '../components/board/BoardFilters';
 import { LabelManager } from '../components/board/LabelManager';
@@ -29,16 +34,33 @@ import { Button } from '../components/common/Button';
 import { ErrorMessage } from '../components/common/ErrorMessage';
 import { Spinner } from '../components/common/Spinner';
 import { InviteMemberDialog } from '../components/invitations/InviteMemberDialog';
+import { MembersPanel } from '../components/members/MembersPanel';
 import { ProjectSettingsModal } from '../components/project/ProjectSettingsModal';
 import { TaskDetail } from '../components/task/TaskDetail';
 import { useAuth } from '../hooks/useAuth';
 import { useBoard } from '../hooks/useBoard';
 import { useBoardRealtime } from '../hooks/useBoardRealtime';
 import { useDebounce } from '../hooks/useDebounce';
+import { MEDIA } from '../styles/breakpoints';
 import type { ProjectRole, Task } from '../types';
 import { findTask } from '../utils/boardState';
 import { parseFilter, writeFilter } from '../utils/boardFilter';
 import styles from './BoardPage.module.css';
+
+/** Các tab của khung phụ bên phải, theo thứ tự hiển thị */
+type DrawerTab = 'chat' | 'members' | 'activity';
+const DRAWER_TAB_LABEL: Record<DrawerTab, string> = { chat: 'Trò chuyện', members: 'Thành viên', activity: 'Hoạt động' };
+const DRAWER_TABS: DrawerTab[] = ['chat', 'members', 'activity'];
+/** Thứ tự nút trên thanh công cụ máy tính */
+const TOOLBAR_TAB_ORDER: DrawerTab[] = ['members', 'activity', 'chat'];
+
+/** Màn hình điện thoại (<= 640px): thanh công cụ chỉ còn vài nút, các panel phụ gom sau nút "Bảng phụ" */
+function subscribeMobile(onChange: () => void) {
+  const query = window.matchMedia(MEDIA.mobile);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+const getIsMobile = () => window.matchMedia(MEDIA.mobile).matches;
 
 export function BoardPage() {
   // Route /projects/:projectId luôn có tham số này
@@ -86,7 +108,12 @@ export function BoardPage() {
   } = useBoard(projectId, filter);
   const navigate = useNavigate();
   const [moveError, setMoveError] = useState<string | null>(null);
-  const [chatOpen, setChatOpen] = useState(false);
+  // Khung phụ bên phải: mở/đóng và đang ở tab nào (nhớ tab cuối để nút "Bảng phụ" trên điện thoại mở lại đúng chỗ)
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>('chat');
+  const isMobile = useSyncExternalStore(subscribeMobile, getIsMobile);
+  const drawerId = useId();
+  const tabRefs = useRef<Partial<Record<DrawerTab, HTMLButtonElement | null>>>({});
   const [inviting, setInviting] = useState(false);
   const [managingLabels, setManagingLabels] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -152,6 +179,10 @@ export function BoardPage() {
   const openTaskId = searchParams.get('task');
   const openTask = useCallback((task: Task) => updateParams((p) => p.set('task', task.id)), [updateParams]);
   const closeTask = useCallback(() => updateParams((p) => p.delete('task')), [updateParams]);
+  // Bấm tên thẻ trong lịch sử hoạt động: chỉ có id thẻ (không có object Task) nên ghi ?task= trực tiếp
+  const openTaskById = useCallback((taskId: string) => updateParams((p) => p.set('task', taskId)), [updateParams]);
+  // Tên HIỆN TẠI của thẻ cho lịch sử hoạt động (thẻ đã đổi tên vẫn hiện tên mới); undefined nếu bảng không có thẻ đó
+  const resolveTaskTitle = useCallback((taskId: string) => (board ? findTask(board, taskId)?.title : undefined), [board]);
 
   // ---------- Bộ lọc ----------
   // Ô tìm kiếm có chữ đang gõ (qInput) tách khỏi URL: URL chỉ cập nhật sau khi ngừng gõ 300ms.
@@ -237,6 +268,33 @@ export function BoardPage() {
     [deleteLabel, handleLabelDeleted],
   );
 
+  /** Bấm nút tab trên thanh công cụ (máy tính): đang mở đúng tab đó thì đóng khung, không thì mở/chuyển sang tab đó. */
+  const toggleDrawerTab = useCallback(
+    (tab: DrawerTab) => {
+      if (drawerOpen && drawerTab === tab) {
+        setDrawerOpen(false);
+      } else {
+        setDrawerTab(tab);
+        setDrawerOpen(true);
+      }
+    },
+    [drawerOpen, drawerTab],
+  );
+
+  /** Phím ←/→ (và Home/End) trên thanh tab: chuyển tab và đưa focus theo, như mẫu tab của WAI-ARIA. */
+  const handleTabKeyDown = useCallback((e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next: number;
+    if (e.key === 'ArrowRight') next = (index + 1) % DRAWER_TABS.length;
+    else if (e.key === 'ArrowLeft') next = (index - 1 + DRAWER_TABS.length) % DRAWER_TABS.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = DRAWER_TABS.length - 1;
+    else return;
+    e.preventDefault();
+    const tab = DRAWER_TABS[next];
+    setDrawerTab(tab);
+    tabRefs.current[tab]?.focus();
+  }, []);
+
   /** Vai trò của mình vừa đổi. Mất quyền chủ dự án thì đóng các hộp chỉ dành cho chủ dự án đang mở. */
   const handleSelfRoleChanged = useCallback(
     (role: ProjectRole) => {
@@ -321,7 +379,9 @@ export function BoardPage() {
         <span className={`${styles.role} ${isOwner ? styles.owner : ''}`}>{isOwner ? 'Chủ dự án' : 'Thành viên'}</span>
         {loading && <Spinner size="sm" label="Đang tải lại" />}
         <div className={styles.actions}>
-          {isOwner && (
+          {/* Máy tính: mọi nút nằm trên thanh. Điện thoại: chỉ còn Cài đặt / Nhãn / Bảng phụ (mời thành viên nằm ở đầu
+              panel Thành viên) để thanh không tràn ngang ở 375px. Dựng đúng bộ nút theo cỡ màn hình, không chỉ ẩn bằng CSS. */}
+          {isOwner && !isMobile && (
             <Button variant="secondary" onClick={() => setInviting(true)}>
               Mời thành viên
             </Button>
@@ -334,9 +394,29 @@ export function BoardPage() {
           <Button variant="secondary" onClick={() => setManagingLabels(true)}>
             Nhãn
           </Button>
-          <Button variant={chatOpen ? 'primary' : 'secondary'} onClick={() => setChatOpen((v) => !v)} aria-expanded={chatOpen}>
-            Trò chuyện
-          </Button>
+          {isMobile ? (
+            <Button
+              variant={drawerOpen ? 'primary' : 'secondary'}
+              onClick={() => setDrawerOpen((v) => !v)}
+              aria-expanded={drawerOpen}
+              aria-controls={drawerId}
+            >
+              Bảng phụ
+            </Button>
+          ) : (
+            // Thứ tự nút trên thanh (Trò chuyện cuối) khác thứ tự tab trong khung phụ
+            TOOLBAR_TAB_ORDER.map((tab) => (
+              <Button
+                key={tab}
+                variant={drawerOpen && drawerTab === tab ? 'primary' : 'secondary'}
+                onClick={() => toggleDrawerTab(tab)}
+                aria-expanded={drawerOpen && drawerTab === tab}
+                aria-controls={drawerId}
+              >
+                {DRAWER_TAB_LABEL[tab]}
+              </Button>
+            ))
+          )}
         </div>
       </div>
 
@@ -374,13 +454,63 @@ export function BoardPage() {
           />
         </div>
 
-        {/* Luôn mount (chỉ ẩn đi) để không lỡ tin nhắn và danh sách online khi khung đang đóng */}
-        <aside className={styles.chat} hidden={!chatOpen} aria-label="Trò chuyện dự án">
-          <button type="button" className={styles.chatClose} onClick={() => setChatOpen(false)} aria-label="Đóng khung trò chuyện">
-            ×
-          </button>
-          {/* key theo dự án: đổi dự án là dựng lại khung chat, không còn tin nhắn / người online của dự án cũ */}
-          <ChatPanel key={projectId} projectId={projectId} />
+        {/* Khung phụ: đầu cố định (thanh tab + nút ×), thân cuộn. Các panel luôn mount, chỉ ẩn bằng `hidden`. */}
+        <aside id={drawerId} className={styles.drawer} hidden={!drawerOpen} aria-label="Khung phụ của dự án">
+          <div className={styles.drawerHeader}>
+            <div className={styles.tabs} role="tablist" aria-label="Bảng phụ">
+              {DRAWER_TABS.map((tab, index) => (
+                <button
+                  key={tab}
+                  ref={(el) => {
+                    tabRefs.current[tab] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`${drawerId}-tab-${tab}`}
+                  className={styles.tab}
+                  aria-selected={drawerTab === tab}
+                  aria-controls={`${drawerId}-panel-${tab}`}
+                  tabIndex={drawerTab === tab ? 0 : -1}
+                  onClick={() => setDrawerTab(tab)}
+                  onKeyDown={(e) => handleTabKeyDown(e, index)}
+                >
+                  {DRAWER_TAB_LABEL[tab]}
+                </button>
+              ))}
+            </div>
+            <button type="button" className={styles.drawerClose} onClick={() => setDrawerOpen(false)} aria-label="Đóng khung phụ">
+              ×
+            </button>
+          </div>
+          <div className={styles.drawerBody}>
+            <div role="tabpanel" id={`${drawerId}-panel-chat`} aria-labelledby={`${drawerId}-tab-chat`} hidden={drawerTab !== 'chat'}>
+              {/* key theo dự án: đổi dự án là dựng lại khung chat, không còn tin nhắn / người online của dự án cũ */}
+              <ChatPanel key={projectId} projectId={projectId} />
+            </div>
+            <div role="tabpanel" id={`${drawerId}-panel-members`} aria-labelledby={`${drawerId}-tab-members`} hidden={drawerTab !== 'members'}>
+              <MembersPanel
+                key={projectId}
+                projectId={projectId}
+                currentUserId={user?.id}
+                isOwner={isOwner}
+                active={drawerOpen && drawerTab === 'members'}
+                roomJoinSeq={roomJoinSeq}
+                onInvite={() => setInviting(true)}
+                onSelfRoleChanged={handleSelfRoleChanged}
+                onLeft={() => navigate('/projects', { replace: true })}
+              />
+            </div>
+            <div role="tabpanel" id={`${drawerId}-panel-activity`} aria-labelledby={`${drawerId}-tab-activity`} hidden={drawerTab !== 'activity'}>
+              <ActivityFeed
+                key={projectId}
+                projectId={projectId}
+                active={drawerOpen && drawerTab === 'activity'}
+                roomJoinSeq={roomJoinSeq}
+                resolveTaskTitle={resolveTaskTitle}
+                onOpenTask={openTaskById}
+              />
+            </div>
+          </div>
         </aside>
       </div>
 

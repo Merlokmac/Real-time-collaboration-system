@@ -26,7 +26,8 @@
  *   - project:updated → `onProjectUpdated` (BoardPage gộp vào project, giữ role/memberCount). Người sửa không nhận
  *     sự kiện của chính mình (server loại socket họ) nên tự áp kết quả PATCH.
  *   - member:role_changed → nếu có dòng của MÌNH thì `onSelfRoleChanged(role)` (nút Cài đặt/Mời, quyền xóa bình
- *     luận đổi ngay). Server gửi cả cho người chuyển quyền, nên cả hai bên đều cập nhật.
+ *     luận đổi ngay). Server gửi cả cho người chuyển quyền, nên cả hai bên đều cập nhật. Luôn gọi `onMembersChanged`
+ *     (kể cả khi không có dòng của mình): người làm và vai trò hiển thị ở chỗ khác cũng đổi theo.
  *   - member:removed → thẻ của người đó về "chưa giao" (unassignTasks) + `onMembersChanged` để danh sách thành
  *     viên (chọn người làm, bộ lọc) tải lại. member:joined cũng gọi `onMembersChanged`. Người bị xóa KHÔNG nhận
  *     member:removed (server đưa họ ra khỏi phòng trước), họ nhận project:access_revoked.
@@ -268,7 +269,8 @@ export function useBoardRealtime({
     };
     const onMemberRoleChanged = ({ projectId: pid, changes }: MemberRoleChangedPayload) => {
       if (pid !== projectId) return;
-      const { currentUserId: me, onSelfRoleChanged: notify } = memberHandlersRef.current;
+      const { currentUserId: me, onSelfRoleChanged: notify, onMembersChanged: membersChanged } = memberHandlersRef.current;
+      membersChanged?.();
       const mine = changes.find((c) => c.userId === me);
       if (mine) notify?.(mine.role);
     };

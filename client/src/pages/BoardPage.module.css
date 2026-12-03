@@ -41,7 +41,7 @@
 }
 
 .title {
-  min-width: 0;
+  min-width: 80px;
   overflow: hidden;
   font-size: var(--font-size-xl);
   text-overflow: ellipsis;
@@ -112,15 +112,18 @@
   text-decoration: none;
 }
 
-/* Thông báo lỗi kéo thả: nổi ở giữa đáy màn hình, không đẩy bảng */
+/* Các nút trên thanh công cụ: được phép co và xuống dòng, nếu không 6 nút tràn ngang ở 641–900px */
 .actions {
   display: flex;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  flex-shrink: 1;
+  justify-content: flex-end;
   gap: var(--space-2);
+  min-width: 0;
   margin-left: auto;
 }
 
-/* Bảng bên trái, khung chat bên phải (khi mở) */
+/* Bảng bên trái, khung phụ bên phải (khi mở) */
 .body {
   display: flex;
   flex: 1;
@@ -135,25 +138,62 @@
   min-height: 0;
 }
 
-.chat {
-  position: relative;
+/* Khung phụ: đầu cố định (thanh tab + nút ×), thân cuộn. Nút × là một phần của hàng đầu, không còn đè lên nội dung. */
+.drawer {
+  display: flex;
   flex: none;
+  flex-direction: column;
   width: 360px;
-  padding: 0 var(--space-4) var(--space-4);
-  overflow-y: auto;
+  overflow: hidden;
   border-left: 1px solid var(--color-border);
   background: var(--color-surface);
 }
 
-.chat[hidden] {
+.drawer[hidden] {
   display: none;
 }
 
-.chatClose {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  display: none;
+.drawerHeader {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.tab {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab:hover {
+  background: var(--color-surface-muted);
+}
+
+.tab[aria-selected='true'] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.drawerClose {
+  flex-shrink: 0;
   width: 36px;
   height: 36px;
   border-radius: var(--radius-md);
@@ -162,6 +202,22 @@
   color: var(--color-text-muted);
 }
 
+.drawerClose:hover {
+  background: var(--color-surface-muted);
+}
+
+.drawerBody {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  overflow-y: auto;
+}
+
+.drawerBody > [hidden] {
+  display: none;
+}
+
+/* Thông báo lỗi kéo thả: nổi ở giữa đáy màn hình, không đẩy bảng */
 .toast {
   position: fixed;
   bottom: var(--space-4);
@@ -210,19 +266,13 @@
     flex-wrap: wrap;
   }
 
-  /* Điện thoại: khung chat phủ toàn màn hình, có nút đóng */
-  .chat {
+  /* Điện thoại: khung phụ phủ toàn màn hình */
+  .drawer {
     position: fixed;
     inset: 0;
     z-index: 60;
     width: auto;
-    padding-top: var(--space-10);
     border-left: 0;
-  }
-
-  .chatClose {
-    display: grid;
-    place-items: center;
   }
 
   .message {
