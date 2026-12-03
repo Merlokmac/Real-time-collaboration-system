@@ -10,6 +10,23 @@
   min-width: 0;
 }
 
+/*
+ * Trang cần đúng chiều cao màn hình (bảng Kanban, đánh dấu bằng data-fill-viewport ở phần tử gốc của trang): khung cao
+ * đúng 100dvh và .main thành flex column, để trang con dùng `flex: 1; min-height: 0` chiếm phần CÒN LẠI dưới Header và
+ * ConnectionBanner. Nhờ vậy dải cảnh báo xuất hiện thì bảng co lại, trang ngoài không sinh thanh cuộn dọc. Các trang
+ * thường (Dự án, Việc của tôi, Hồ sơ) không có thuộc tính này nên vẫn cuộn theo cả trang như trước.
+ */
+.shell:has([data-fill-viewport]) {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.shell:has([data-fill-viewport]) .main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 /* Khung nội dung có lề và giới hạn chiều rộng; trang nào cần tràn ngang (bảng Kanban) thì không dùng */
 .container {
   width: 100%;
