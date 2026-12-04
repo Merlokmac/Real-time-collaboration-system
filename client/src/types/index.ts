@@ -165,6 +165,35 @@ export interface ActivityLog {
   createdAt: IsoDateString;
 }
 
+// ---------- Thông báo ----------
+
+/** Các loại thông báo backend hiện sinh ra (notifications.service.ts `NotificationType`) */
+export type NotificationType = 'task.assigned' | 'comment.created' | 'invitation.accepted';
+
+/**
+ * Một thông báo của người đăng nhập (GET /notifications và sự kiện `notification:created`).
+ * `readAt = null` là chưa đọc; giữ `type` chấp nhận thêm `string` để fallback an toàn khi backend mở rộng.
+ */
+export interface NotificationItem {
+  id: string;
+  userId: string;
+  actorId: string;
+  type: NotificationType | (string & {});
+  projectId: string;
+  taskId: string | null;
+  meta: Record<string, unknown> | null;
+  readAt: IsoDateString | null;
+  createdAt: IsoDateString;
+  actor: User;
+  project: { id: string; name: string };
+  task: { id: string; title: string } | null;
+}
+
+/** Trang thông báo trả về từ GET /notifications (kèm tổng số chưa đọc hiện tại của tài khoản) */
+export interface NotificationPage extends Paginated<NotificationItem> {
+  unreadCount: number;
+}
+
 /** Danh sách phân trang cursor: mới nhất trước, nextCursor = null là hết */
 export interface Paginated<T> {
   items: T[];
