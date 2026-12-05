@@ -45,6 +45,7 @@ import { useCollapsedColumns } from '../hooks/useCollapsedColumns';
 import { useBoardRealtime } from '../hooks/useBoardRealtime';
 import { useDebounce } from '../hooks/useDebounce';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useMemberOptions } from '../hooks/useMemberOptions';
 import { MEDIA } from '../styles/breakpoints';
 import type { ProjectRole, Task } from '../types';
 import { findTask } from '../utils/boardState';
@@ -131,6 +132,7 @@ export function BoardPage() {
   const { collapsedIds, toggleCollapsed } = useCollapsedColumns(user?.id ?? '', projectId, board?.columns ?? NO_COLUMNS);
   // Tăng khi có người vào / bị xóa khỏi dự án: các nơi giữ bản sao danh sách thành viên (chi tiết thẻ, bộ lọc) tải lại
   const [membersVersion, setMembersVersion] = useState(0);
+  const members = useMemberOptions(projectId, membersVersion);
   // Thẻ vừa bị NGƯỜI KHÁC xóa (socket task:deleted); chỉ có nghĩa khi trùng thẻ đang mở (`?task=`)
   const [deletedTaskId, setDeletedTaskId] = useState<string | null>(null);
 
@@ -455,7 +457,6 @@ export function BoardPage() {
       </div>
 
       <BoardFilters
-        projectId={projectId}
         filter={filter}
         searchText={qInput}
         onSearchTextChange={setQInput}
@@ -467,7 +468,7 @@ export function BoardPage() {
         error={filterError}
         onRetry={reload}
         notice={notice}
-        membersVersion={membersVersion}
+        members={members}
       />
 
       <div className={styles.body}>
@@ -601,7 +602,7 @@ export function BoardPage() {
           onClose={closeTask}
           isOwner={isOwner}
           roomJoinSeq={roomJoinSeq}
-          membersVersion={membersVersion}
+          members={members}
           deletedElsewhere={deletedTaskId === openTaskId}
         />
       )}

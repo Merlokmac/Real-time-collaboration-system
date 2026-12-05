@@ -12,10 +12,9 @@
  *   - Id lạ trên URL (nhãn đã xóa, người đã rời dự án): ô chọn hiện "Không rõ", kết quả 0 thẻ, người dùng bấm Xóa lọc.
  *   - Điện thoại (≤ 640px): các ô lọc thu vào nút "Lọc" (kèm số tiêu chí đang bật).
  */
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import type { BoardFilter } from '../../api/board';
 import { getErrorMessage } from '../../api/client';
-import { listMembers } from '../../api/members';
 import type { Label, ProjectMember } from '../../types';
 import { countActive, MAX_SEARCH_LENGTH } from '../../utils/boardFilter';
 import { Button } from '../common/Button';
@@ -23,7 +22,6 @@ import { ErrorMessage } from '../common/ErrorMessage';
 import styles from './BoardFilters.module.css';
 
 interface BoardFiltersProps {
-  projectId: string;
   /** Bộ lọc đang áp dụng (từ URL) */
   filter: BoardFilter;
   /** Chữ đang gõ trong ô tìm kiếm (có thể chưa được ghi lên URL) */
@@ -42,14 +40,11 @@ interface BoardFiltersProps {
   onRetry: () => void;
   /** Thông báo ngắn (ví dụ "Đã tạo thẻ. Thẻ có thể đang bị bộ lọc ẩn.") */
   notice: string | null;
-  /** Tăng mỗi khi danh sách thành viên dự án đổi (có người vào / bị xóa): tải lại danh sách người làm */
-  membersVersion: number;
+  /** Thành viên dự án (useMemberOptions); null = đang tải */
+  members: ProjectMember[] | null;
 }
 
-type MembersState = { projectId: string; items: ProjectMember[] | null };
-
 export function BoardFilters({
-  projectId,
   filter,
   searchText,
   onSearchTextChange,
@@ -61,7 +56,7 @@ export function BoardFilters({
   error,
   onRetry,
   notice,
-  membersVersion,
+  members,
 }: BoardFiltersProps) {
   const id = useId();
   const [open, setOpen] = useState(false); // chỉ có tác dụng ở điện thoại
@@ -69,21 +64,6 @@ export function BoardFilters({
   const applied = countActive(filter) > 0;
   // Có gì đó để xóa (kể cả chữ đang gõ dở): quyết định nút "Xóa lọc"
   const active = applied || searchText.trim() !== '';
-
-  // Thành viên để chọn người làm. Lỗi tải thì các bộ lọc khác vẫn dùng được (ô người làm chỉ còn Tất cả / Chưa giao)
-  const [membersState, setMembersState] = useState<MembersState | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    listMembers(projectId, { signal: controller.signal })
-      .then((items) => setMembersState({ projectId, items }))
-      .catch(() => {
-        // Tải LẠI (membersVersion đổi) mà lỗi thì giữ danh sách đang có, không làm trống ô chọn
-        if (!controller.signal.aborted) setMembersState((prev) => (prev?.projectId === projectId ? prev : { projectId, items: [] }));
-      });
-    return () => controller.abort();
-    // membersVersion chỉ để tải lại khi có người vào / bị xóa khỏi dự án
-  }, [projectId, membersVersion]);
-  const members = membersState?.projectId === projectId ? membersState.items : null;
 
   const assigneeValue = filter.assigneeId ?? '';
   const knownAssignee =

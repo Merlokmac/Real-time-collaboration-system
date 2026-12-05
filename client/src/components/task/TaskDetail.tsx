@@ -38,7 +38,6 @@
  */
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { ApiError, getErrorMessage, getFieldErrors } from '../../api/client';
-import { listMembers } from '../../api/members';
 import { getTask, type UpdateTaskInput } from '../../api/tasks';
 import { changesBetween, useTaskDraft, type TaskChanges, type TaskDraft } from '../../hooks/useTaskDraft';
 import type { BoardColumn, Label, ProjectMember, Task } from '../../types';
@@ -83,8 +82,8 @@ interface TaskDetailProps {
   isOwner: boolean;
   /** Tăng mỗi khi socket vừa vào xong phòng dự án: khu bình luận tải lại để bù sự kiện đã lỡ */
   roomJoinSeq: number;
-  /** Tăng mỗi khi danh sách thành viên dự án đổi (có người vào / bị xóa): tải lại danh sách chọn người làm */
-  membersVersion: number;
+  /** Thành viên dự án để chọn người phụ trách (useMemberOptions); null = đang tải */
+  members: ProjectMember[] | null;
   /** Thẻ này vừa bị người khác xóa (socket task:deleted) */
   deletedElsewhere: boolean;
 }
@@ -96,7 +95,6 @@ const DETAIL_TABS: { id: DetailTab; label: string }[] = [
 ];
 
 type LoadState = { key: string; error: unknown | null };
-type MembersState = { key: string; items: ProjectMember[] | null };
 
 /**
  * Bản để hiển thị: nội dung lấy từ bản có version lớn hơn, vị trí (cột) luôn lấy từ bảng nếu bảng có thẻ.
@@ -123,7 +121,7 @@ export function TaskDetail({
   onClose,
   isOwner,
   roomJoinSeq,
-  membersVersion,
+  members,
   deletedElsewhere,
 }: TaskDetailProps) {
   const formId = useId();
@@ -178,22 +176,6 @@ export function TaskDetail({
     setLatest((prev) => (prev && prev.version > next.version ? prev : next));
     onRefresh(next);
   }
-
-  // ---------- Thành viên (để chọn người phụ trách) ----------
-  const [membersState, setMembersState] = useState<MembersState | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    listMembers(projectId, { signal: controller.signal })
-      .then((items) => setMembersState({ key: projectId, items }))
-      .catch(() => {
-        // Không tải được thì ô chọn chỉ còn "Chưa giao" và người đang được giao; vẫn sửa được các trường khác.
-        // Tải LẠI (membersVersion đổi) mà lỗi thì giữ danh sách đang có, không làm trống ô chọn.
-        if (!controller.signal.aborted) setMembersState((prev) => (prev?.key === projectId ? prev : { key: projectId, items: [] }));
-      });
-    return () => controller.abort();
-    // membersVersion chỉ để tải lại khi có người vào / bị xóa khỏi dự án
-  }, [projectId, membersVersion]);
-  const members = membersState?.key === projectId ? membersState.items : null;
 
   // ---------- Sửa thẻ ----------
   const draft = useTaskDraft(task);
