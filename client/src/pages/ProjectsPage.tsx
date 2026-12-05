@@ -22,12 +22,14 @@ import { PageContainer } from '../components/layout/AppLayout';
 import { CreateProjectModal } from '../components/project/CreateProjectModal';
 import { ProjectCard } from '../components/project/ProjectCard';
 import { useDebounce } from '../hooks/useDebounce';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import type { ProjectSummary } from '../types';
 import styles from './ProjectsPage.module.css';
 
 type Result = { key: string; items: ProjectSummary[]; error?: undefined } | { key: string; items?: undefined; error: string };
 
 export function ProjectsPage() {
+  useDocumentTitle('Dự án của tôi');
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query.trim(), 300);

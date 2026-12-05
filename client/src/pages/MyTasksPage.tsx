@@ -22,6 +22,7 @@ import { Button } from '../components/common/Button';
 import { ErrorMessage } from '../components/common/ErrorMessage';
 import { Spinner } from '../components/common/Spinner';
 import { PageContainer } from '../components/layout/AppLayout';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import type { MyTask } from '../types';
 import { textColorOn } from '../utils/color';
 import { formatDate } from '../utils/format';
@@ -37,6 +38,7 @@ const TABS: { status: MyTaskStatus; label: string }[] = [
 ];
 
 export function MyTasksPage() {
+  useDocumentTitle('Việc của tôi');
   const [searchParams, setSearchParams] = useSearchParams();
   const { status, overdue } = parseMyTasksFilter(searchParams);
 
