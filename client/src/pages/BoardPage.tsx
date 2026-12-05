@@ -38,7 +38,7 @@ import { DropdownMenu } from '../components/common/DropdownMenu';
 import { ErrorMessage } from '../components/common/ErrorMessage';
 import { Spinner } from '../components/common/Spinner';
 import { InviteMemberDialog } from '../components/invitations/InviteMemberDialog';
-import { TaskListView } from '../components/list/TaskListView';
+import { BulkTaskList } from '../components/list/BulkTaskList';
 import { MembersPanel } from '../components/members/MembersPanel';
 import { ProjectSettingsModal } from '../components/project/ProjectSettingsModal';
 import { ProjectStatsModal } from '../components/project/ProjectStatsModal';
@@ -120,6 +120,7 @@ export function BoardPage() {
     moveTask,
     moveTaskToEnd,
     patchTaskOptimistic,
+    getLatestTask,
     moveColumn,
     savingTaskIds,
     savingColumnIds,
@@ -142,6 +143,8 @@ export function BoardPage() {
   const { collapsedIds, toggleCollapsed } = useCollapsedColumns(user?.id ?? '', projectId, board?.columns ?? NO_COLUMNS);
   // Tăng khi có người vào / bị xóa khỏi dự án: các nơi giữ bản sao danh sách thành viên (chi tiết thẻ, bộ lọc) tải lại
   const [membersVersion, setMembersVersion] = useState(0);
+  // Đang chạy thao tác hàng loạt (view Danh sách): khóa bộ chuyển chế độ xem
+  const [bulkBusy, setBulkBusy] = useState(false);
   const members = useMemberOptions(projectId, membersVersion);
   const { toast: quickEditToast, quickEdit, dismissToast: dismissQuickEditToast } = useQuickEdit(patchTaskOptimistic);
   // Thẻ vừa bị NGƯỜI KHÁC xóa (socket task:deleted); chỉ có nghĩa khi trùng thẻ đang mở (`?task=`)
@@ -483,7 +486,7 @@ export function BoardPage() {
         onRetry={reload}
         notice={notice}
         members={members}
-        trailing={<ViewSwitcher views={VIEWS} view={view} onChange={setView} />}
+        trailing={<ViewSwitcher views={VIEWS} view={view} onChange={setView} disabled={bulkBusy} />}
       />
 
       <div className={styles.body}>
@@ -500,12 +503,15 @@ export function BoardPage() {
               agenda={isMobile}
             />
           ) : view === 'list' ? (
-            <TaskListView
+            <BulkTaskList
               board={board}
               sort={sort}
               onSortChange={setSort}
               onOpenTask={openTask}
               savingTaskIds={savingTaskIds}
+              members={members}
+              actions={{ getLatestTask, moveTaskToEnd, patchTaskOptimistic, deleteTask, reload, boardPartial }}
+              onBusyChange={setBulkBusy}
             />
           ) : (
             <Board
