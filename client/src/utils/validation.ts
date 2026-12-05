@@ -15,6 +15,8 @@ export const LIMITS = {
   columnNameMax: 50,
   taskTitleMax: 200,
   labelNameMax: 30,
+  checklistItemMax: 200,
+  checklistMaxItems: 50,
 } as const;
 
 // Đủ để bắt lỗi gõ nhầm thường gặp (thiếu @, thiếu tên miền); không cố khớp toàn bộ chuẩn RFC
@@ -54,14 +56,28 @@ export function validateName(value: string): string | undefined {
   return undefined;
 }
 
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+/** Chỉ khớp đường dẫn ảnh đại diện do chính backend sinh ra; chặn `..`, `?`, `#`, khoảng trắng và `//`. */
+const LOCAL_AVATAR_PATTERN = /^\/api\/uploads\/avatars\/[A-Za-z0-9._-]+$/;
+const AVATAR_ALLOWED_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+
+/** Đúng đường dẫn ảnh đại diện nội bộ do `POST /users/me/avatar` sinh ra. */
+export function isUploadedAvatarUrl(value: string | null | undefined): boolean {
+  return Boolean(value && LOCAL_AVATAR_PATTERN.test(value) && !value.includes('..'));
+}
+
 /**
- * Đường dẫn ảnh đại diện (để trống = không dùng ảnh).
- * Server chỉ kiểm tra "là URL"; client chặn thêm, chỉ nhận http/https để không lưu kiểu javascript:...
+ * Kiểm tra nguồn ảnh đại diện nói chung (để hiển thị / xem trước an toàn):
+ * chấp nhận rỗng, `/api/uploads/avatars/<tên-file-an-toàn>`, hoặc URL `http://` / `https://`.
+ * Chặn `//evil.com/...`, `..`, `javascript:`, `data:`.
  */
 export function validateAvatarUrl(value: string): string | undefined {
   const url = value.trim();
   if (!url) return undefined;
   if (url.length > LIMITS.avatarUrlMax) return `Đường dẫn tối đa ${LIMITS.avatarUrlMax} ký tự`;
+  if (url.startsWith('/')) {
+    return isUploadedAvatarUrl(url) ? undefined : 'Đường dẫn ảnh không hợp lệ';
+  }
   try {
     const { protocol } = new URL(url);
     if (protocol !== 'http:' && protocol !== 'https:') return 'Đường dẫn phải bắt đầu bằng http:// hoặc https://';
@@ -69,6 +85,67 @@ export function validateAvatarUrl(value: string): string | undefined {
     return 'Đường dẫn ảnh không hợp lệ';
   }
   return undefined;
+}
+
+/**
+ * Kiểm tra ô nhập đường dẫn ảnh ngoài gửi lên `PATCH /users/me`.
+ * Khác `validateAvatarUrl`: `PATCH /users/me` ở server dùng `z.string().url()` nên từ chối `/api/uploads/avatars/...`,
+ * do đó ô này chỉ nhận rỗng hoặc URL tuyệt đối `http://` / `https://`.
+ */
+export function validateExternalAvatarUrl(value: string): string | undefined {
+  const url = value.trim();
+  if (!url) return undefined;
+  if (url.length > LIMITS.avatarUrlMax) return `Đường dẫn tối đa ${LIMITS.avatarUrlMax} ký tự`;
+  try {
+    const { protocol } = new URL(url);
+    if (protocol !== 'http:' && protocol !== 'https:') return 'Đường dẫn phải bắt đầu bằng http:// hoặc https://';
+  } catch {
+    return 'Đường dẫn phải bắt đầu bằng http:// hoặc https://';
+  }
+  return undefined;
+}
+
+/** Kiểm tra file ảnh đại diện trước khi upload (`POST /users/me/avatar`). */
+export function validateAvatarFile(file: Pick<File, 'size' | 'type'>): string | undefined {
+  if (file.size === 0) return 'Tệp ảnh rỗng, vui lòng chọn ảnh khác';
+  if (file.size > AVATAR_MAX_BYTES) return 'Ảnh đại diện tối đa 2MB';
+  // Trên Windows đôi khi `file.type` rỗng dù là ảnh thật → chỉ chặn khi có MIME mà không thuộc 4 loại cho phép;
+  // server luôn kiểm magic bytes lại.
+  if (file.type !== '' && !AVATAR_ALLOWED_TYPES.has(file.type)) {
+    return 'Chỉ hỗ trợ ảnh PNG, JPG, GIF hoặc WEBP';
+  }
+  return undefined;
+}
+
+export interface ChangePasswordErrors {
+  currentPassword?: string;
+  newPassword?: string;
+  confirmPassword?: string;
+}
+
+/** Kiểm tra form đổi mật khẩu (`PATCH /auth/password`), chặn sớm lỗi trùng/quá dài để không tốn bộ đếm 429. */
+export function validateChangePassword(
+  currentPassword: string,
+  newPassword: string,
+  confirmPassword: string,
+): ChangePasswordErrors {
+  const currentError = !currentPassword
+    ? 'Vui lòng nhập mật khẩu hiện tại'
+    : currentPassword.length > LIMITS.passwordMax
+      ? `Mật khẩu tối đa ${LIMITS.passwordMax} ký tự`
+      : undefined;
+
+  let nextError = validateNewPassword(newPassword);
+  if (!nextError && currentPassword && newPassword === currentPassword) {
+    nextError = 'Mật khẩu mới phải khác mật khẩu hiện tại';
+  }
+
+  const confirmError = validateConfirmPassword(newPassword, confirmPassword);
+  return compactErrors({
+    currentPassword: currentError,
+    newPassword: nextError,
+    confirmPassword: confirmError,
+  });
 }
 
 export function validateProjectName(value: string): string | undefined {
@@ -101,6 +178,13 @@ export function validateLabelName(value: string): string | undefined {
   const name = value.trim();
   if (!name) return 'Tên nhãn không được để trống';
   if (name.length > LIMITS.labelNameMax) return `Tên nhãn tối đa ${LIMITS.labelNameMax} ký tự`;
+  return undefined;
+}
+
+export function validateChecklistContent(value: string): string | undefined {
+  const content = value.trim();
+  if (!content) return 'Nội dung mục không được để trống';
+  if (content.length > LIMITS.checklistItemMax) return `Nội dung tối đa ${LIMITS.checklistItemMax} ký tự`;
   return undefined;
 }
 

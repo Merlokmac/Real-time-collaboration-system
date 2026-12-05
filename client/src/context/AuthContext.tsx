@@ -71,9 +71,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return u;
   }, []);
 
+  const uploadAvatar = useCallback(async (file: File) => {
+    const u = await authApi.uploadAvatar(file);
+    setUser(u);
+    return u;
+  }, []);
+
+  const deleteAvatar = useCallback(async () => {
+    const u = await authApi.deleteAvatar();
+    setUser(u);
+    return u;
+  }, []);
+
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, login, register, logout, updateMe }),
-    [user, loading, login, register, logout, updateMe],
+    () => ({ user, loading, login, register, logout, updateMe, uploadAvatar, deleteAvatar }),
+    [user, loading, login, register, logout, updateMe, uploadAvatar, deleteAvatar],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

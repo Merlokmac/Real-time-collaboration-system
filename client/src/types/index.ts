@@ -141,6 +141,26 @@ export interface Comment {
   createdAt: IsoDateString;
 }
 
+// ---------- Checklist (việc con trong thẻ) ----------
+
+/** Một mục trong danh sách việc cần làm của thẻ (server/prisma/schema.prisma `ChecklistItem`) */
+export interface ChecklistItem {
+  id: string;
+  taskId: string;
+  content: string;
+  isDone: boolean;
+  position: number;
+  createdAt: IsoDateString;
+  updatedAt: IsoDateString;
+}
+
+/** Phản hồi chung của API checklist (`GET`, `POST`, `PATCH`, `move`, `DELETE`) */
+export interface ChecklistSummary {
+  items: ChecklistItem[];
+  total: number;
+  done: number;
+}
+
 
 // ---------- Lịch sử hoạt động ----------
 
@@ -194,6 +214,38 @@ export interface NotificationPage extends Paginated<NotificationItem> {
   unreadCount: number;
 }
 
+// ---------- Thống kê dự án ----------
+
+export interface ProjectStatsColumn {
+  columnId: string;
+  name: string;
+  isDone: boolean;
+  count: number;
+}
+
+export interface ProjectStatsAssignee {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  total: number;
+  done: number;
+  overdue: number;
+}
+
+/** Số liệu thống kê toàn dự án (GET /projects/:projectId/stats) */
+export interface ProjectStats {
+  total: number;
+  done: number;
+  overdue: number;
+  /** Số thẻ chưa xong có hạn từ hiện tại đến 7 ngày tới */
+  dueSoon: number;
+  unassigned: number;
+  /** 0..100 (server đã làm tròn) */
+  completionRate: number;
+  byColumn: ProjectStatsColumn[];
+  byAssignee: ProjectStatsAssignee[];
+}
+
 /** Danh sách phân trang cursor: mới nhất trước, nextCursor = null là hết */
 export interface Paginated<T> {
   items: T[];
@@ -208,6 +260,12 @@ export type ApiErrorCode =
   | 'BAD_JSON'
   | 'UNAUTHORIZED'
   | 'INVALID_CREDENTIALS'
+  | 'WRONG_PASSWORD'
+  | 'SAME_PASSWORD'
+  | 'TOO_MANY_REQUESTS'
+  | 'INVALID_IMAGE'
+  | 'FILE_TOO_LARGE'
+  | 'PAYLOAD_TOO_LARGE'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
   | 'EMAIL_TAKEN'
