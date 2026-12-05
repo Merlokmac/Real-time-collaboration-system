@@ -36,7 +36,7 @@
  * Chỉ render MỘT <Modal> ở cùng vị trí cho mọi trạng thái (đang tải, lỗi, không tìm thấy, đã tải), để hộp thoại
  * không bị dựng lại khi tải xong (giữ focus và chỗ trả focus khi đóng).
  */
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { ApiError, getErrorMessage, getFieldErrors } from '../../api/client';
 import { listMembers } from '../../api/members';
 import { getTask, type UpdateTaskInput } from '../../api/tasks';
@@ -51,6 +51,7 @@ import { ErrorMessage } from '../common/ErrorMessage';
 import { Modal } from '../common/Modal';
 import { Spinner } from '../common/Spinner';
 import { CommentList } from './CommentList';
+import { TaskChecklist } from './TaskChecklist';
 import { TaskDescriptionEditor } from './TaskDescriptionEditor';
 import { TaskFields } from './TaskFields';
 import { VersionConflict } from './VersionConflict';
@@ -276,30 +277,36 @@ export function TaskDetail({
     if (conflict) void save(conflict.version, pending);
   }
 
-  // ---------- Bình luận chưa gửi, thẻ bị xóa ----------
-  // Cờ riêng, KHÔNG gộp vào draft.dirty (xem đầu file)
+  // ---------- Bình luận / checklist chưa gửi, thẻ bị xóa ----------
+  // Các cờ riêng, KHÔNG gộp vào draft.dirty (xem đầu file)
   const [commentUnsaved, setCommentUnsaved] = useState(false);
+  const [checklistUnsaved, setChecklistUnsaved] = useState(false);
   // Gửi bình luận nhận 404: thẻ đã bị xóa (hoặc mình mất quyền). Khác `deletedElsewhere`: lúc này ô soạn vừa được trả
-  // lại chữ nên TUYỆT ĐỐI không đổi sang màn "không tìm thấy" (sẽ làm mất chữ); chỉ báo và khóa chỉnh sửa.
+  // lại chữ nên TUYỆT ĐỐI giữ `commentGone` ngoài `showGoneScreen` (không đổi sang màn mất thẻ làm mất chữ).
   const [commentGone, setCommentGone] = useState(false);
-  const handleCommentTaskGone = () => {
+  const [checklistGone, setChecklistGone] = useState(false);
+  const handleCommentTaskGone = useCallback(() => {
     setCommentGone(true);
     onGone(taskId);
-  };
-  const hasUnsaved = draft.dirty || commentUnsaved;
+  }, [onGone, taskId]);
+  const handleChecklistTaskGone = useCallback(() => {
+    setChecklistGone(true);
+    onGone(taskId);
+  }, [onGone, taskId]);
+  const hasUnsaved = draft.dirty || commentUnsaved || checklistUnsaved;
   const goneNotice = deletedElsewhere
     ? 'Công việc này vừa bị xóa bởi người khác.'
-    : commentGone
+    : commentGone || checklistGone
       ? 'Công việc đã bị xóa hoặc bạn không còn quyền.'
       : null;
-  // Lúc thẻ bị xóa mà đang còn thứ chưa lưu thì GIỮ nguyên nội dung cho tới khi người dùng tự đóng ("dính"): nếu cứ
-  // theo `hasUnsaved` thì có khoảnh khắc nó tạm về false (ví dụ vừa bấm gửi bình luận, bản tạm bị bỏ trước khi ô soạn
-  // kịp nhận lại chữ) làm hộp đổi sang màn "không tìm thấy" và mất chữ. Đổi state ngay lúc render là cách React
-  // khuyến nghị cho state dẫn xuất (cùng cách dùng ở BoardPage).
+  // Lúc thẻ bị xóa mà đang còn thứ chưa lưu thì GIỮ nguyên nội dung cho tới khi người dùng tự đóng ("dính"):
+  // chỉ gắn `deletedElsewhere || checklistGone` (POST checklist không xóa ô nhập trước khi 201 nên checklistUnsaved
+  // luôn true), giữ nguyên `commentGone` tách riêng để không gây hồi quy M3.
   const [keepContentAfterDelete, setKeepContentAfterDelete] = useState(false);
-  if (deletedElsewhere && hasUnsaved && !keepContentAfterDelete) setKeepContentAfterDelete(true);
-  // Có người khác vừa xóa thẻ và mình không còn gì để giữ → màn "không tìm thấy"
-  const showGoneScreen = notFound || (deletedElsewhere && !hasUnsaved && !keepContentAfterDelete);
+  if ((deletedElsewhere || checklistGone) && hasUnsaved && !keepContentAfterDelete) {
+    setKeepContentAfterDelete(true);
+  }
+  const showGoneScreen = notFound || ((deletedElsewhere || checklistGone) && !hasUnsaved && !keepContentAfterDelete);
 
   // ---------- Chuyển cột, xóa, đóng ----------
   const [targetColumnId, setTargetColumnId] = useState<string | null>(null);
@@ -481,6 +488,16 @@ export function TaskDetail({
           <TaskDescriptionEditor taskId={task.id} descriptionText={task.descriptionText} />
         </section>
 
+        {/* Nằm NGOÀI <form> bản nháp: thêm/sửa/tick checklist không làm bẩn draft.dirty hay gửi form thẻ */}
+        <TaskChecklist
+          projectId={projectId}
+          taskId={taskId}
+          roomJoinSeq={roomJoinSeq}
+          readOnly={goneNotice !== null}
+          onUnsavedChange={setChecklistUnsaved}
+          onTaskGone={handleChecklistTaskGone}
+        />
+
         <div className={styles.tabs} role="tablist" aria-label="Bình luận và hoạt động">
           {DETAIL_TABS.map((tab, index) => (
             <button
@@ -557,20 +574,40 @@ export function TaskDetail({
           Công việc <strong>{task.title}</strong> cùng bình luận của nó sẽ bị xóa vĩnh viễn.
         </ConfirmDialog>
       )}
-      {confirming === 'close' && (
-        <ConfirmDialog
-          title={commentUnsaved ? (draft.dirty ? 'Bỏ nội dung chưa lưu?' : 'Bỏ bình luận chưa gửi?') : 'Bỏ thay đổi chưa lưu?'}
-          confirmLabel={commentUnsaved && !draft.dirty ? 'Bỏ bình luận' : 'Bỏ thay đổi'}
-          danger
-          onCancel={() => setConfirming(null)}
-          onConfirm={async () => onClose()}
-        >
-          {/* Nói rõ phần nào sẽ mất: bình luận chưa gửi là chữ đang soạn, đang sửa dở, hoặc chưa gửi được */}
-          {commentUnsaved && draft.dirty && 'Các thay đổi của công việc và bình luận chưa gửi của bạn sẽ bị mất.'}
-          {commentUnsaved && !draft.dirty && 'Bình luận bạn đang soạn, đang sửa hoặc chưa gửi được sẽ bị mất.'}
-          {!commentUnsaved && 'Các thay đổi bạn vừa sửa sẽ bị mất.'}
-        </ConfirmDialog>
-      )}
+      {confirming === 'close' && (() => {
+        const unsavedParts = [
+          draft.dirty && 'thay đổi công việc',
+          checklistUnsaved && 'mục việc cần làm đang soạn',
+          commentUnsaved && 'bình luận chưa gửi',
+        ].filter(Boolean) as string[];
+        const onlyComment = commentUnsaved && !draft.dirty && !checklistUnsaved;
+        const onlyChecklist = checklistUnsaved && !draft.dirty && !commentUnsaved;
+        const closeTitle = onlyComment
+          ? 'Bỏ bình luận chưa gửi?'
+          : onlyChecklist
+            ? 'Bỏ mục việc cần làm đang soạn?'
+            : unsavedParts.length > 1
+              ? 'Bỏ nội dung chưa lưu?'
+              : 'Bỏ thay đổi chưa lưu?';
+        const closeConfirmLabel = onlyComment
+          ? 'Bỏ bình luận'
+          : onlyChecklist
+            ? 'Bỏ nội dung'
+            : 'Bỏ thay đổi';
+        return (
+          <ConfirmDialog
+            title={closeTitle}
+            confirmLabel={closeConfirmLabel}
+            danger
+            onCancel={() => setConfirming(null)}
+            onConfirm={async () => onClose()}
+          >
+            {onlyComment
+              ? 'Bình luận bạn đang soạn, đang sửa hoặc chưa gửi được sẽ bị mất.'
+              : `Các nội dung sau sẽ bị mất: ${unsavedParts.join(', ')}.`}
+          </ConfirmDialog>
+        );
+      })()}
     </>
   );
 }
