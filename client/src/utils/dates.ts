@@ -18,3 +18,12 @@ export function todayKey(now: Date = new Date()): string {
   const day = String(now.getDate()).padStart(2, '0');
   return `${now.getFullYear()}-${month}-${day}`;
 }
+
+/**
+ * Hiển thị ngày của hạn dạng dd/mm/yyyy, nhận cả "2026-12-31" lẫn "2026-12-31T00:00:00.000Z".
+ * Cắt chuỗi thay vì dùng Intl/Date: Date đổi theo múi giờ máy, nên ở UTC−5 hạn 31/12 (00:00 UTC) sẽ bị hiện thành 30/12.
+ */
+export function formatDueDay(dayOrIso: string): string {
+  const [year, month, day] = dayOrIso.slice(0, 10).split('-');
+  return `${day}/${month}/${year}`;
+}

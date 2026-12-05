@@ -19,7 +19,8 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { ApiError, getErrorMessage, getFieldErrors } from '../../api/client';
-import type { BoardColumn as BoardColumnData, Task } from '../../types';
+import type { QuickEdit } from '../../hooks/useQuickEdit';
+import type { BoardColumn as BoardColumnData, ProjectMember, Task } from '../../types';
 import { LIMITS, validateColumnName } from '../../utils/validation';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { DropdownMenu } from '../common/DropdownMenu';
@@ -33,6 +34,10 @@ export interface ColumnActions {
   onDelete: (columnId: string) => Promise<void>;
   onCreateTask: (columnId: string, title: string) => Promise<unknown>;
   onOpenTask: (task: Task) => void;
+  /** Sửa nhanh ngay trên thẻ (đổi tên, hạn, người phụ trách) */
+  onQuickEdit: (task: Task, edit: QuickEdit) => void;
+  /** Thành viên dự án cho mục "Giao cho" của sửa nhanh; null = đang tải */
+  members: ProjectMember[] | null;
 }
 
 interface BoardColumnProps extends ColumnActions {
@@ -69,6 +74,8 @@ export function BoardColumn({
   onDelete,
   onCreateTask,
   onOpenTask,
+  onQuickEdit,
+  members,
 }: BoardColumnProps) {
   const [renaming, setRenaming] = useState(false);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -222,6 +229,8 @@ export function BoardColumn({
                   onOpen={onOpenTask}
                   saving={savingTaskIds.has(task.id)}
                   dragDisabled={taskDragDisabled}
+                  onQuickEdit={onQuickEdit}
+                  members={members}
                 />
               </li>
             ))}

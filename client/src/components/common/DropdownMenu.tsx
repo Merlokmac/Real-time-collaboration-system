@@ -25,9 +25,11 @@ interface DropdownMenuProps {
   label: string;
   items: DropdownMenuItem[];
   className?: string;
+  /** Khóa nút (ví dụ thẻ đang chờ server lưu) */
+  disabled?: boolean;
 }
 
-export function DropdownMenu({ trigger, label, items, className }: DropdownMenuProps) {
+export function DropdownMenu({ trigger, label, items, className, disabled }: DropdownMenuProps) {
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -94,6 +96,7 @@ export function DropdownMenu({ trigger, label, items, className }: DropdownMenuP
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
+        disabled={disabled}
       >
         {trigger}
       </button>

@@ -29,6 +29,7 @@ import { ActivityFeed } from '../components/activity/ActivityFeed';
 import { Board } from '../components/board/Board';
 import { BoardFilters } from '../components/board/BoardFilters';
 import { LabelManager } from '../components/board/LabelManager';
+import { QuickEditToast } from '../components/board/QuickEditToast';
 import { ChatPanel } from '../components/chat/ChatPanel';
 import { Button } from '../components/common/Button';
 import { DropdownMenu } from '../components/common/DropdownMenu';
@@ -46,6 +47,7 @@ import { useBoardRealtime } from '../hooks/useBoardRealtime';
 import { useDebounce } from '../hooks/useDebounce';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useMemberOptions } from '../hooks/useMemberOptions';
+import { useQuickEdit } from '../hooks/useQuickEdit';
 import { MEDIA } from '../styles/breakpoints';
 import type { ProjectRole, Task } from '../types';
 import { findTask } from '../utils/boardState';
@@ -110,6 +112,7 @@ export function BoardPage() {
     forgetTask,
     moveTask,
     moveTaskToEnd,
+    patchTaskOptimistic,
     moveColumn,
     savingTaskIds,
     savingColumnIds,
@@ -133,6 +136,7 @@ export function BoardPage() {
   // Tăng khi có người vào / bị xóa khỏi dự án: các nơi giữ bản sao danh sách thành viên (chi tiết thẻ, bộ lọc) tải lại
   const [membersVersion, setMembersVersion] = useState(0);
   const members = useMemberOptions(projectId, membersVersion);
+  const { toast: quickEditToast, quickEdit, dismissToast: dismissQuickEditToast } = useQuickEdit(patchTaskOptimistic);
   // Thẻ vừa bị NGƯỜI KHÁC xóa (socket task:deleted); chỉ có nghĩa khi trùng thẻ đang mở (`?task=`)
   const [deletedTaskId, setDeletedTaskId] = useState<string | null>(null);
 
@@ -488,6 +492,8 @@ export function BoardPage() {
             onDelete={deleteColumn}
             onCreateTask={handleCreateTask}
             onOpenTask={openTask}
+            onQuickEdit={quickEdit}
+            members={members}
           />
         </div>
 
@@ -606,6 +612,8 @@ export function BoardPage() {
           deletedElsewhere={deletedTaskId === openTaskId}
         />
       )}
+
+      <QuickEditToast toast={quickEditToast} onOpenTask={openTaskById} onDismiss={dismissQuickEditToast} />
 
       {moveError && (
         <div className={styles.toast} role="alert">

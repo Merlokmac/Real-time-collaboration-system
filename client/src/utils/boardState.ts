@@ -176,6 +176,24 @@ export function refreshTaskContent(board: Board, rawTask: Task): Board {
 }
 
 /**
+ * Ghi tạm một vài trường của thẻ (cập nhật tạm cho sửa nhanh / kéo đổi hạn), KHÔNG đụng `version` và vị trí.
+ * Dùng cho cả lúc hiện tạm lẫn lúc hoàn tác (truyền lại giá trị cũ). Thẻ không có trên bảng thì trả nguyên board.
+ * Không tự tính lại `isOverdue`: trạng thái quá hạn chỉ lấy từ bản thẻ server trả về (refreshTaskContent).
+ */
+export function patchTaskLocal(
+  board: Board,
+  taskId: string,
+  fields: Partial<Pick<Task, 'title' | 'dueDate' | 'assigneeId' | 'assignee'>>,
+): Board {
+  const current = findTask(board, taskId);
+  if (!current) return board;
+  return mapColumn(board, current.columnId, (column) => ({
+    ...column,
+    tasks: column.tasks.map((t) => (t.id === taskId ? { ...t, ...fields } : t)),
+  }));
+}
+
+/**
  * Xóa thẻ (DELETE /tasks/:id, sự kiện task:deleted). Nếu có `order` (columnId + taskIds từ sự kiện)
  * thì sắp lại cột đó theo thứ tự server.
  */
