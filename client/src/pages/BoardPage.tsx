@@ -31,6 +31,7 @@ import { BoardFilters } from '../components/board/BoardFilters';
 import { LabelManager } from '../components/board/LabelManager';
 import { QuickEditToast } from '../components/board/QuickEditToast';
 import { ViewSwitcher } from '../components/board/ViewSwitcher';
+import { CalendarView } from '../components/calendar/CalendarView';
 import { ChatPanel } from '../components/chat/ChatPanel';
 import { Button } from '../components/common/Button';
 import { DropdownMenu } from '../components/common/DropdownMenu';
@@ -76,7 +77,7 @@ const getIsMobile = () => window.matchMedia(MEDIA.mobile).matches;
 // Mảng rỗng dùng chung (không tạo mảng mới mỗi lần vẽ) cho lúc bảng chưa tải xong
 const NO_COLUMNS: never[] = [];
 // Các chế độ xem hiện có (xem utils/boardView.ts)
-const VIEWS: BoardView[] = ['board', 'list'];
+const VIEWS: BoardView[] = ['board', 'list', 'calendar'];
 
 export function BoardPage() {
   // Route /projects/:projectId luôn có tham số này
@@ -199,7 +200,7 @@ export function BoardPage() {
   );
 
   // Chế độ xem (?view=) và cách sắp xếp Danh sách (?sort=&dir=): đọc/ghi qua updateParams ở trên
-  const { view, sort, setView, setSort } = useBoardView(projectId, searchParams, updateParams);
+  const { view, sort, month, setView, setSort, setMonth } = useBoardView(projectId, searchParams, updateParams);
 
   // Thẻ đang mở lưu trên URL (?task=<id>) để tải lại trang hoặc gửi đường dẫn vẫn mở đúng thẻ.
   const openTaskId = searchParams.get('task');
@@ -487,7 +488,18 @@ export function BoardPage() {
 
       <div className={styles.body}>
         <div className={styles.boardArea}>
-          {view === 'list' ? (
+          {view === 'calendar' ? (
+            <CalendarView
+              board={board}
+              month={month}
+              onMonthChange={setMonth}
+              onOpenTask={openTask}
+              onSetDueDate={(task, dueDate) => quickEdit(task, { kind: 'dueDate', dueDate })}
+              savingTaskIds={savingTaskIds}
+              filtered={boardPartial}
+              agenda={isMobile}
+            />
+          ) : view === 'list' ? (
             <TaskListView
               board={board}
               sort={sort}
