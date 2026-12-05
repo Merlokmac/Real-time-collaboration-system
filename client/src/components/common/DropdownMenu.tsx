@@ -40,8 +40,13 @@ export function DropdownMenu({ trigger, label, items, className }: DropdownMenuP
     }
     const rect = buttonRef.current?.getBoundingClientRect();
     if (!rect) return;
-    // Canh mép phải menu theo mép phải nút, nằm ngay dưới nút
-    setPosition({ top: rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right) });
+    // Menu rộng tối thiểu 200px + 8px lề: nếu nút sát mép trái (rect.right < 208) thì neo trái để không bị cắt khỏi viewport
+    const top = rect.bottom + 4;
+    if (rect.right < 208) {
+      setPosition({ top, left: Math.max(8, rect.left) });
+    } else {
+      setPosition({ top, right: Math.max(8, window.innerWidth - rect.right) });
+    }
   }
 
   useEffect(() => {
@@ -99,6 +104,8 @@ export function DropdownMenu({ trigger, label, items, className }: DropdownMenuP
                 className={`${styles.item} ${item.danger ? styles.danger : ''}`}
                 onClick={() => {
                   setPosition(null);
+                  // Trả focus về nút trigger TRƯỚC onSelect để Modal (lưu document.activeElement lúc mount) trả focus đúng khi đóng
+                  buttonRef.current?.focus();
                   item.onSelect();
                 }}
               >

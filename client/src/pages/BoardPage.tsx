@@ -31,16 +31,19 @@ import { BoardFilters } from '../components/board/BoardFilters';
 import { LabelManager } from '../components/board/LabelManager';
 import { ChatPanel } from '../components/chat/ChatPanel';
 import { Button } from '../components/common/Button';
+import { DropdownMenu } from '../components/common/DropdownMenu';
 import { ErrorMessage } from '../components/common/ErrorMessage';
 import { Spinner } from '../components/common/Spinner';
 import { InviteMemberDialog } from '../components/invitations/InviteMemberDialog';
 import { MembersPanel } from '../components/members/MembersPanel';
 import { ProjectSettingsModal } from '../components/project/ProjectSettingsModal';
+import { ProjectStatsModal } from '../components/project/ProjectStatsModal';
 import { TaskDetail } from '../components/task/TaskDetail';
 import { useAuth } from '../hooks/useAuth';
 import { useBoard } from '../hooks/useBoard';
 import { useBoardRealtime } from '../hooks/useBoardRealtime';
 import { useDebounce } from '../hooks/useDebounce';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { MEDIA } from '../styles/breakpoints';
 import type { ProjectRole, Task } from '../types';
 import { findTask } from '../utils/boardState';
@@ -106,6 +109,7 @@ export function BoardPage() {
     savingTaskIds,
     savingColumnIds,
   } = useBoard(projectId, filter);
+  useDocumentTitle(project?.name ?? 'Bảng dự án');
   const navigate = useNavigate();
   const [moveError, setMoveError] = useState<string | null>(null);
   // Khung phụ bên phải: mở/đóng và đang ở tab nào (nhớ tab cuối để nút "Bảng phụ" trên điện thoại mở lại đúng chỗ)
@@ -117,6 +121,7 @@ export function BoardPage() {
   const [inviting, setInviting] = useState(false);
   const [managingLabels, setManagingLabels] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const { user } = useAuth();
   // Tăng khi có người vào / bị xóa khỏi dự án: các nơi giữ bản sao danh sách thành viên (chi tiết thẻ, bộ lọc) tải lại
   const [membersVersion, setMembersVersion] = useState(0);
@@ -206,6 +211,7 @@ export function BoardPage() {
   if (projectId !== prevProjectId) {
     setPrevProjectId(projectId);
     setQInput(urlQ);
+    setStatsOpen(false);
   }
 
   // Ghi URL khi chữ đã ổn định 300ms. Chỉ ghi khi KHÁC q trên URL: tránh điều hướng thừa lúc mount và
@@ -379,43 +385,65 @@ export function BoardPage() {
         <span className={`${styles.role} ${isOwner ? styles.owner : ''}`}>{isOwner ? 'Chủ dự án' : 'Thành viên'}</span>
         {loading && <Spinner size="sm" label="Đang tải lại" />}
         <div className={styles.actions}>
-          {/* Máy tính: mọi nút nằm trên thanh. Điện thoại: chỉ còn Cài đặt / Nhãn / Bảng phụ (mời thành viên nằm ở đầu
-              panel Thành viên) để thanh không tràn ngang ở 375px. Dựng đúng bộ nút theo cỡ màn hình, không chỉ ẩn bằng CSS. */}
-          {isOwner && !isMobile && (
-            <Button variant="secondary" onClick={() => setInviting(true)}>
-              Mời thành viên
-            </Button>
-          )}
-          {isOwner && (
-            <Button variant="secondary" onClick={() => setSettingsOpen(true)}>
-              Cài đặt
-            </Button>
-          )}
-          <Button variant="secondary" onClick={() => setManagingLabels(true)}>
-            Nhãn
-          </Button>
+          {/* Tablet/Desktop (>= 641px): OWNER gom Mời / Cài đặt / Nhãn vào menu "Quản lý ▾" để cả OWNER và MEMBER
+              đều chỉ còn 5 nút, không phình 3 hàng ở 641–768px và không ép tên dự án ở 1025px.
+              Điện thoại (<= 640px): giữ nút trực tiếp gọn (4 nút OWNER / 3 nút MEMBER; Mời nằm đầu panel Thành viên). */}
           {isMobile ? (
-            <Button
-              variant={drawerOpen ? 'primary' : 'secondary'}
-              onClick={() => setDrawerOpen((v) => !v)}
-              aria-expanded={drawerOpen}
-              aria-controls={drawerId}
-            >
-              Bảng phụ
-            </Button>
-          ) : (
-            // Thứ tự nút trên thanh (Trò chuyện cuối) khác thứ tự tab trong khung phụ
-            TOOLBAR_TAB_ORDER.map((tab) => (
+            <>
+              {isOwner && (
+                <Button variant="secondary" onClick={() => setSettingsOpen(true)}>
+                  Cài đặt
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => setManagingLabels(true)}>
+                Nhãn
+              </Button>
+              <Button variant="secondary" onClick={() => setStatsOpen(true)}>
+                Thống kê
+              </Button>
               <Button
-                key={tab}
-                variant={drawerOpen && drawerTab === tab ? 'primary' : 'secondary'}
-                onClick={() => toggleDrawerTab(tab)}
-                aria-expanded={drawerOpen && drawerTab === tab}
+                variant={drawerOpen ? 'primary' : 'secondary'}
+                onClick={() => setDrawerOpen((v) => !v)}
+                aria-expanded={drawerOpen}
                 aria-controls={drawerId}
               >
-                {DRAWER_TAB_LABEL[tab]}
+                Bảng phụ
               </Button>
-            ))
+            </>
+          ) : (
+            <>
+              {isOwner ? (
+                <DropdownMenu
+                  trigger="Quản lý ▾"
+                  label="Quản lý dự án"
+                  className={styles.manageTrigger}
+                  items={[
+                    { label: 'Mời thành viên', onSelect: () => setInviting(true) },
+                    { label: 'Cài đặt dự án', onSelect: () => setSettingsOpen(true) },
+                    { label: 'Nhãn', onSelect: () => setManagingLabels(true) },
+                  ]}
+                />
+              ) : (
+                <Button variant="secondary" onClick={() => setManagingLabels(true)}>
+                  Nhãn
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => setStatsOpen(true)}>
+                Thống kê
+              </Button>
+              {/* Thứ tự nút trên thanh (Trò chuyện cuối) khác thứ tự tab trong khung phụ */}
+              {TOOLBAR_TAB_ORDER.map((tab) => (
+                <Button
+                  key={tab}
+                  variant={drawerOpen && drawerTab === tab ? 'primary' : 'secondary'}
+                  onClick={() => toggleDrawerTab(tab)}
+                  aria-expanded={drawerOpen && drawerTab === tab}
+                  aria-controls={drawerId}
+                >
+                  {DRAWER_TAB_LABEL[tab]}
+                </Button>
+              ))}
+            </>
           )}
         </div>
       </div>
@@ -535,6 +563,15 @@ export function BoardPage() {
           onUpdate={updateLabel}
           onDelete={handleDeleteLabel}
           onClose={() => setManagingLabels(false)}
+        />
+      )}
+
+      {statsOpen && (
+        <ProjectStatsModal
+          projectId={projectId}
+          projectName={project.name}
+          boardPartial={boardPartial}
+          onClose={() => setStatsOpen(false)}
         />
       )}
 

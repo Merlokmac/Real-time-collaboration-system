@@ -31,8 +31,10 @@
   --color-danger-text: #991b1b;
   --color-success: #16a34a;
   --color-success-soft: #dcfce7;
+  --color-success-text: #166534;
   --color-warning: #d97706;
   --color-warning-soft: #fef3c7;
+  --color-warning-text: #92400e;
 
   /* Nền tối phía sau hộp thoại */
   --color-backdrop: rgb(15 23 42 / 0.5);
