@@ -13,7 +13,7 @@
  * server trả trong mỗi nhóm (ổn định). Vì chia sau khi tìm kiếm, dự án đã ghim vẫn xếp trước trong kết quả tìm.
  */
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getErrorMessage } from '../api/client';
 import { listProjects } from '../api/projects';
 import { Button } from '../components/common/Button';
@@ -58,6 +58,21 @@ export function ProjectsPage() {
   // Giữ danh sách thành công gần nhất để hiển thị trong lúc tải lần tiếp theo
   const [lastItems, setLastItems] = useState<ProjectSummary[] | null>(null);
   const [creating, setCreating] = useState(false);
+  // Bảng lệnh Ctrl+K đi tới /projects?new=1 để mở hộp tạo dự án: mở hộp rồi xóa query khỏi URL (tải lại trang không mở lại)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const wantsCreate = searchParams.get('new') === '1';
+  if (wantsCreate && !creating) setCreating(true);
+  useEffect(() => {
+    if (!wantsCreate) return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('new');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [wantsCreate, setSearchParams]);
 
   const requestKey = `${debouncedQuery}#${reloadKey}`;
 

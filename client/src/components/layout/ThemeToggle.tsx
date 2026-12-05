@@ -4,11 +4,8 @@
  * Icon dùng currentColor nên tự đổi màu theo chế độ.
  * `showLabel` dùng trong menu ☰ trên điện thoại: hiện thêm chữ cạnh icon.
  */
-import type { ThemeChoice } from '../../utils/theme';
+import { NEXT_THEME, THEME_LABEL, type ThemeChoice } from '../../utils/theme';
 import styles from './ThemeToggle.module.css';
-
-const NEXT_THEME: Record<ThemeChoice, ThemeChoice> = { system: 'light', light: 'dark', dark: 'system' };
-const THEME_LABEL: Record<ThemeChoice, string> = { system: 'Theo hệ thống', light: 'Sáng', dark: 'Tối' };
 
 function ThemeIcon({ theme }: { theme: ThemeChoice }) {
   const common = {

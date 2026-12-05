@@ -8,10 +8,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { useTheme } from '../../hooks/useTheme';
 import { Avatar } from '../common/Avatar';
 import { Button } from '../common/Button';
 import { NotificationBell } from '../notifications/NotificationBell';
+import type { ThemeChoice } from '../../utils/theme';
 import { ThemeToggle } from './ThemeToggle';
 import styles from './Header.module.css';
 
@@ -25,9 +25,14 @@ function navClass({ isActive }: { isActive: boolean }) {
   return `${styles.navLink} ${isActive ? styles.active : ''}`;
 }
 
-export function Header() {
+interface HeaderProps {
+  /** Chế độ màu do AppLayout giữ (cùng một state với bảng lệnh Ctrl+K, để hai nơi không lệch nhau) */
+  theme: ThemeChoice;
+  setTheme: (theme: ThemeChoice) => void;
+}
+
+export function Header({ theme, setTheme }: HeaderProps) {
   const { user, logout } = useAuth();
-  const { theme, setTheme } = useTheme(user?.id);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);

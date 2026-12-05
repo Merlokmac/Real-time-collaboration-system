@@ -40,3 +40,7 @@ export function readLastTheme(): ThemeChoice {
 export function writeLastTheme(choice: ThemeChoice): void {
   writeGlobalPref(LAST_THEME_KEY, choice);
 }
+
+/** Thứ tự đổi chế độ khi bấm: Theo hệ thống → Sáng → Tối → Theo hệ thống (dùng chung cho nút trên Header và bảng lệnh). */
+export const NEXT_THEME: Record<ThemeChoice, ThemeChoice> = { system: 'light', light: 'dark', dark: 'system' };
+export const THEME_LABEL: Record<ThemeChoice, string> = { system: 'Theo hệ thống', light: 'Sáng', dark: 'Tối' };
