@@ -41,6 +41,7 @@ import { ProjectStatsModal } from '../components/project/ProjectStatsModal';
 import { TaskDetail } from '../components/task/TaskDetail';
 import { useAuth } from '../hooks/useAuth';
 import { useBoard } from '../hooks/useBoard';
+import { useCollapsedColumns } from '../hooks/useCollapsedColumns';
 import { useBoardRealtime } from '../hooks/useBoardRealtime';
 import { useDebounce } from '../hooks/useDebounce';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -64,6 +65,9 @@ function subscribeMobile(onChange: () => void) {
   return () => query.removeEventListener('change', onChange);
 }
 const getIsMobile = () => window.matchMedia(MEDIA.mobile).matches;
+
+// Mảng rỗng dùng chung (không tạo mảng mới mỗi lần vẽ) cho lúc bảng chưa tải xong
+const NO_COLUMNS: never[] = [];
 
 export function BoardPage() {
   // Route /projects/:projectId luôn có tham số này
@@ -123,6 +127,8 @@ export function BoardPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const { user } = useAuth();
+  // Cột đang thu gọn (nhớ theo người dùng + dự án, chỉ ở trình duyệt này)
+  const { collapsedIds, toggleCollapsed } = useCollapsedColumns(user?.id ?? '', projectId, board?.columns ?? NO_COLUMNS);
   // Tăng khi có người vào / bị xóa khỏi dự án: các nơi giữ bản sao danh sách thành viên (chi tiết thẻ, bộ lọc) tải lại
   const [membersVersion, setMembersVersion] = useState(0);
   // Thẻ vừa bị NGƯỜI KHÁC xóa (socket task:deleted); chỉ có nghĩa khi trùng thẻ đang mở (`?task=`)
@@ -471,6 +477,8 @@ export function BoardPage() {
             savingTaskIds={savingTaskIds}
             savingColumnIds={savingColumnIds}
             taskDragDisabled={boardPartial}
+            collapsedColumnIds={collapsedIds}
+            onToggleCollapse={toggleCollapsed}
             onMoveTask={handleMoveTask}
             onMoveColumn={handleMoveColumn}
             onCreateColumn={createColumn}

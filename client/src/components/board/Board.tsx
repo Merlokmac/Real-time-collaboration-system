@@ -41,9 +41,10 @@ import {
   type UniqueIdentifier,
 } from '@dnd-kit/core';
 import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Board as BoardData } from '../../types';
 import { findTask, moveTaskLocal } from '../../utils/boardState';
+import { setBoardDragging } from '../../utils/overlayState';
 import { AddColumn } from './AddColumn';
 import { BoardColumn, type ColumnActions } from './BoardColumn';
 import { TaskCard } from './TaskCard';
@@ -58,6 +59,9 @@ interface BoardProps extends ColumnActions {
    * Kéo CỘT vẫn bật vì server luôn trả đủ cột, kể cả khi lọc.
    */
   taskDragDisabled: boolean;
+  /** Các cột đang thu gọn: không nhận thả thẻ (xem BoardColumn) */
+  collapsedColumnIds: ReadonlySet<string>;
+  onToggleCollapse: (columnId: string) => void;
   onCreateColumn: (name: string) => Promise<unknown>;
   onMoveTask: (taskId: string, toColumnId: string, toIndex: number) => void;
   onMoveColumn: (columnId: string, toIndex: number) => void;
@@ -77,6 +81,8 @@ export function Board({
   savingTaskIds,
   savingColumnIds,
   taskDragDisabled,
+  collapsedColumnIds,
+  onToggleCollapse,
   onCreateColumn,
   onMoveTask,
   onMoveColumn,
@@ -90,11 +96,22 @@ export function Board({
   // Đích va chạm gần nhất, dùng lại khi vừa chuyển thẻ sang cột mới mà layout chưa kịp đo lại (tránh nhấp nháy)
   const lastOverId = useRef<UniqueIdentifier | null>(null);
 
+  // Báo cho phím tắt toàn trang (useHotkey) biết đang kéo, để chúng không chen vào giữa lúc kéo
+  useEffect(() => {
+    setBoardDragging(active !== null);
+    return () => setBoardDragging(false);
+  }, [active]);
+
+  const keyboardCoordinatesGetter: KeyboardCoordinateGetter = useCallback(
+    (event, args) => keyboardCoordinates(event, args, collapsedColumnIds),
+    [collapsedColumnIds],
+  );
+
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
     useSensor(KeyboardSensor, {
-      coordinateGetter: keyboardCoordinates,
+      coordinateGetter: keyboardCoordinatesGetter,
       // Mặc định dnd-kit nhấc bằng cả Space lẫn Enter; chừa Enter để mở thẻ
       keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] },
     }),
@@ -116,8 +133,16 @@ export function Board({
         });
       }
 
-      const byPointer = pointerWithin(args);
-      const hits = byPointer.length > 0 ? byPointer : rectIntersection(args);
+      // Cột thu gọn không nhận thả thẻ. Con trỏ đang nằm trên một cột thu gọn thì KHÔNG có đích nào cả (thả ra là hủy,
+      // thẻ về chỗ cũ). Không được để rơi xuống nhánh rectIntersection bên dưới: thẻ đang kéo có thể chạm cột bên cạnh
+      // và bị thả nhầm vào đó dù người dùng nhắm vào cột thu gọn.
+      const collapsedContainers = args.droppableContainers.filter((c) => collapsedColumnIds.has(String(c.id)));
+      if (collapsedContainers.length > 0 && pointerWithin({ ...args, droppableContainers: collapsedContainers }).length > 0) {
+        return [];
+      }
+      const droppableContainers = args.droppableContainers.filter((c) => !collapsedColumnIds.has(String(c.id)));
+      const byPointer = pointerWithin({ ...args, droppableContainers });
+      const hits = byPointer.length > 0 ? byPointer : rectIntersection({ ...args, droppableContainers });
       const firstHit = hits[0];
       if (!firstHit) return lastOverId.current ? [{ id: lastOverId.current }] : [];
 
@@ -130,7 +155,7 @@ export function Board({
       lastOverId.current = result[0].id;
       return result;
     },
-    [shown],
+    [shown, collapsedColumnIds],
   );
 
   function handleDragStart({ active }: DragStartEvent) {
@@ -223,6 +248,9 @@ export function Board({
                   savingTaskIds={savingTaskIds}
                   saving={savingColumnIds.has(column.id)}
                   taskDragDisabled={taskDragDisabled}
+                  collapsed={collapsedColumnIds.has(column.id)}
+                  onToggleCollapse={onToggleCollapse}
+                  taskDragging={active?.type === 'task'}
                   {...columnActions}
                 />
               </li>
@@ -255,7 +283,11 @@ export function Board({
  * ←/→ khi kéo thẻ: nhảy thẳng sang cột kề bên (đặt thẻ ở đầu cột đó). Cách tính sẵn tìm "phần tử gần nhất
  * bên phải" nên hay chọn nhầm thẻ trong cùng cột; ở đây chỉ dựa vào vị trí các cột trên màn hình.
  */
-const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+function keyboardCoordinates(
+  event: KeyboardEvent,
+  args: Parameters<KeyboardCoordinateGetter>[1],
+  collapsedColumnIds: ReadonlySet<string>,
+): ReturnType<KeyboardCoordinateGetter> {
   const { active, collisionRect, droppableRects, droppableContainers } = args.context;
   const horizontal = event.code === 'ArrowLeft' || event.code === 'ArrowRight';
   if (!horizontal || !active || !collisionRect || typeOf(active.data) !== 'task') {
@@ -265,7 +297,8 @@ const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
 
   const columnRects = droppableContainers
     .getEnabled()
-    .filter((c) => typeOf(c.data) === 'column')
+    // Bỏ qua cột thu gọn: nhảy thẳng tới cột kế tiếp có thể nhận thẻ
+    .filter((c) => typeOf(c.data) === 'column' && !collapsedColumnIds.has(String(c.id)))
     .map((c) => droppableRects.get(c.id))
     .filter((r) => r !== undefined)
     .sort((a, b) => a.left - b.left);
@@ -276,7 +309,7 @@ const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
 
   // Tọa độ là góc trên-trái của thẻ đang kéo: căn giữa cột đích, ngay dưới tiêu đề cột
   return { x: target.left + (target.width - collisionRect.width) / 2, y: target.top + 48 };
-};
+}
 
 // ---------- Thông báo cho trình đọc màn hình (tiếng Việt) ----------
 
