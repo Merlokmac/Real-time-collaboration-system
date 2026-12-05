@@ -21,7 +21,7 @@
   width: 32px;
   height: 32px;
   border-width: 3px;
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .fullPage {

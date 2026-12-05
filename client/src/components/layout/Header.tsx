@@ -1,16 +1,18 @@
 /*
  * Thanh trên cùng của các trang đã đăng nhập.
- *   - Máy tính: logo | Dự án của tôi, Việc của tôi, Hồ sơ | chuông thông báo | avatar + tên | Đăng xuất
- *   - Điện thoại (≤ 640px): logo | chuông thông báo | avatar | nút ☰. Bấm ☰ mở bảng menu thả xuống;
+ *   - Máy tính: logo | Dự án của tôi, Việc của tôi, Hồ sơ | nút chế độ màu | chuông thông báo | avatar + tên | Đăng xuất
+ *   - Điện thoại (≤ 640px): logo | chuông thông báo | avatar | nút ☰ (nút chế độ màu nằm trong menu ☰). Bấm ☰ mở bảng menu thả xuống;
  *     mở menu sẽ đóng hộp thông báo và ngược lại; đóng khi chọn mục, bấm ra ngoài hoặc nhấn Esc.
  * Hai kiểu hiển thị do CSS quyết định (@media), JS chỉ giữ trạng thái mở/đóng của menu và hộp thông báo.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { useTheme } from '../../hooks/useTheme';
 import { Avatar } from '../common/Avatar';
 import { Button } from '../common/Button';
 import { NotificationBell } from '../notifications/NotificationBell';
+import { ThemeToggle } from './ThemeToggle';
 import styles from './Header.module.css';
 
 const NAV_ITEMS = [
@@ -25,6 +27,7 @@ function navClass({ isActive }: { isActive: boolean }) {
 
 export function Header() {
   const { user, logout } = useAuth();
+  const { theme, setTheme } = useTheme(user?.id);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -105,6 +108,7 @@ export function Header() {
         </nav>
 
         <div className={styles.right}>
+          <ThemeToggle theme={theme} onChange={setTheme} className={styles.desktopTheme} />
           <NotificationBell key={user.id} open={notificationsOpen} onOpenChange={handleNotificationsOpenChange} />
           <Link to="/profile" className={styles.user} onClick={closeOverlays} title="Hồ sơ của bạn">
             <Avatar name={user.name} id={user.id} src={user.avatarUrl} size="sm" />
@@ -147,6 +151,7 @@ export function Header() {
               {item.label}
             </NavLink>
           ))}
+          <ThemeToggle theme={theme} onChange={setTheme} showLabel />
           <Button variant="secondary" fullWidth onClick={handleLogout} loading={loggingOut}>
             Đăng xuất
           </Button>

@@ -134,7 +134,7 @@
 
 .owner {
   background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .email {

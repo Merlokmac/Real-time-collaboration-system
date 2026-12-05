@@ -34,7 +34,7 @@
   height: 18px;
   padding: 0 4px;
   border-radius: var(--radius-full);
-  background: var(--color-danger);
+  background: var(--color-danger-solid);
   color: var(--color-on-primary);
   font-size: 11px;
   font-weight: 700;
@@ -89,7 +89,7 @@
   padding: 1px var(--space-2);
   border-radius: var(--radius-full);
   background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   font-size: var(--font-size-xs);
   font-weight: 600;
   white-space: nowrap;
@@ -98,7 +98,7 @@
 .markAllBtn {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   font-size: var(--font-size-xs);
   font-weight: 600;
   white-space: nowrap;
@@ -141,7 +141,7 @@
 .tabActive,
 .tabActive:hover {
   background: var(--color-surface);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   box-shadow: var(--shadow-sm);
 }
 
@@ -169,7 +169,7 @@
 }
 
 .dismissError:hover {
-  background: rgb(153 27 27 / 0.12);
+  background: var(--color-danger-hover);
 }
 
 .body {
@@ -213,7 +213,7 @@
 }
 
 .itemUnread {
-  background: rgb(37 99 235 / 0.05);
+  background: var(--color-primary-faint);
 }
 
 .item:hover {
@@ -314,7 +314,7 @@
 
 .iconAction:hover:not(:disabled) {
   background: var(--color-surface);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .deleteAction:hover:not(:disabled) {

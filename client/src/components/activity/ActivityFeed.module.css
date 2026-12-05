@@ -64,7 +64,7 @@
 /* Tên thẻ bấm được: trông như link nhưng là nút (mở thẻ trên bảng, không đổi trang) */
 .taskLink {
   padding: 0;
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   font: inherit;
   font-weight: 600;
   text-align: left;

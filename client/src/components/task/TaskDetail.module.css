@@ -117,7 +117,7 @@
 
 .tab[aria-selected='true'] {
   border-bottom-color: var(--color-primary);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .tabpanel[hidden] {

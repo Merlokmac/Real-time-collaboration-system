@@ -62,7 +62,7 @@
 
 .progressPercent {
   font-size: var(--font-size-xl);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   font-variant-numeric: tabular-nums;
 }
 

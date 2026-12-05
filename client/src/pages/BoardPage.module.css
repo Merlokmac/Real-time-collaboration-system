@@ -61,7 +61,7 @@
 
 .owner {
   background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .center {
@@ -216,7 +216,7 @@
 
 .tab[aria-selected='true'] {
   background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .drawerClose {
@@ -276,7 +276,7 @@
 }
 
 .toastClose:hover {
-  background: rgb(15 23 42 / 0.08);
+  background: var(--color-hover-strong);
 }
 
 /* Máy tính bảng (641px – 1024px): tách riêng hàng tiêu đề + 1 hàng nút căn trái để không phình 3 hàng */
