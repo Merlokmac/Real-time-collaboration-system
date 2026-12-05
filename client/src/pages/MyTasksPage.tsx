@@ -25,7 +25,7 @@ import { PageContainer } from '../components/layout/AppLayout';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import type { MyTask } from '../types';
 import { textColorOn } from '../utils/color';
-import { formatDate } from '../utils/format';
+import { formatDueDay } from '../utils/dates';
 import { normalizeMyTasksFilter, parseMyTasksFilter, writeMyTasksFilter } from '../utils/myTasksFilter';
 import styles from './MyTasksPage.module.css';
 
@@ -191,7 +191,7 @@ function TaskRow({ task }: { task: MyTask }) {
         </span>
         {task.dueDate && (
           <span className={`${styles.due} ${task.isOverdue ? styles.overdue : ''}`}>
-            Hạn <time dateTime={task.dueDate}>{formatDate(task.dueDate)}</time>
+            Hạn <time dateTime={task.dueDate}>{formatDueDay(task.dueDate)}</time>
             {task.isOverdue && <strong> · Quá hạn</strong>}
           </span>
         )}

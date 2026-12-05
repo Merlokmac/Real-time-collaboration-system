@@ -20,7 +20,7 @@
  * `describeActivity` trả các đoạn để giao diện dựng link vào tên thẻ ({ task }); `formatActivityMessage` là bản chuỗi.
  */
 import type { ActivityLog } from '../types';
-import { formatDate } from './format';
+import { formatDueDay } from './dates';
 
 /** Một đoạn của câu: chuỗi thường, hoặc tên thẻ (`task`) để giao diện biến thành link mở thẻ. */
 export type ActivityPart = string | { task: string };
@@ -273,7 +273,7 @@ function describeTaskUpdated(meta: Record<string, unknown>, task: () => Activity
 
   if ('dueDate' in changed) {
     const to = asRecord(changed.dueDate).to;
-    const date = str(to) && !Number.isNaN(Date.parse(str(to) as string)) ? formatDate(str(to) as string) : undefined;
+    const date = str(to) && !Number.isNaN(Date.parse(str(to) as string)) ? formatDueDay(str(to) as string) : undefined;
     if (to === null) {
       clauses.push({ single: ['đã xóa hạn của ', ...task()], short: 'xóa hạn' });
     } else if (date) {
