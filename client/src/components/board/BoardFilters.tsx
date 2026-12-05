@@ -12,7 +12,7 @@
  *   - Id lạ trên URL (nhãn đã xóa, người đã rời dự án): ô chọn hiện "Không rõ", kết quả 0 thẻ, người dùng bấm Xóa lọc.
  *   - Điện thoại (≤ 640px): các ô lọc thu vào nút "Lọc" (kèm số tiêu chí đang bật).
  */
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { BoardFilter } from '../../api/board';
 import { getErrorMessage } from '../../api/client';
 import type { Label, ProjectMember } from '../../types';
@@ -42,6 +42,8 @@ interface BoardFiltersProps {
   notice: string | null;
   /** Thành viên dự án (useMemberOptions); null = đang tải */
   members: ProjectMember[] | null;
+  /** Phần đặt ở cuối hàng lọc (bộ chuyển chế độ xem Bảng | Danh sách | Lịch) */
+  trailing?: ReactNode;
 }
 
 export function BoardFilters({
@@ -57,6 +59,7 @@ export function BoardFilters({
   onRetry,
   notice,
   members,
+  trailing,
 }: BoardFiltersProps) {
   const id = useId();
   const [open, setOpen] = useState(false); // chỉ có tác dụng ở điện thoại
@@ -165,6 +168,7 @@ export function BoardFilters({
             </Button>
           )}
         </div>
+        {trailing && <div className={styles.trailing}>{trailing}</div>}
       </div>
 
       {/* Luôn có mặt trong cây để trình đọc màn hình thông báo khi nội dung đổi */}

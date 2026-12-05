@@ -30,12 +30,14 @@ import { Board } from '../components/board/Board';
 import { BoardFilters } from '../components/board/BoardFilters';
 import { LabelManager } from '../components/board/LabelManager';
 import { QuickEditToast } from '../components/board/QuickEditToast';
+import { ViewSwitcher } from '../components/board/ViewSwitcher';
 import { ChatPanel } from '../components/chat/ChatPanel';
 import { Button } from '../components/common/Button';
 import { DropdownMenu } from '../components/common/DropdownMenu';
 import { ErrorMessage } from '../components/common/ErrorMessage';
 import { Spinner } from '../components/common/Spinner';
 import { InviteMemberDialog } from '../components/invitations/InviteMemberDialog';
+import { TaskListView } from '../components/list/TaskListView';
 import { MembersPanel } from '../components/members/MembersPanel';
 import { ProjectSettingsModal } from '../components/project/ProjectSettingsModal';
 import { ProjectStatsModal } from '../components/project/ProjectStatsModal';
@@ -44,6 +46,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useBoard } from '../hooks/useBoard';
 import { useCollapsedColumns } from '../hooks/useCollapsedColumns';
 import { useBoardRealtime } from '../hooks/useBoardRealtime';
+import { useBoardView } from '../hooks/useBoardView';
 import { useDebounce } from '../hooks/useDebounce';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useMemberOptions } from '../hooks/useMemberOptions';
@@ -52,6 +55,7 @@ import { MEDIA } from '../styles/breakpoints';
 import type { ProjectRole, Task } from '../types';
 import { findTask } from '../utils/boardState';
 import { parseFilter, writeFilter } from '../utils/boardFilter';
+import type { BoardView } from '../utils/boardView';
 import styles from './BoardPage.module.css';
 
 /** Các tab của khung phụ bên phải, theo thứ tự hiển thị */
@@ -71,6 +75,8 @@ const getIsMobile = () => window.matchMedia(MEDIA.mobile).matches;
 
 // Mảng rỗng dùng chung (không tạo mảng mới mỗi lần vẽ) cho lúc bảng chưa tải xong
 const NO_COLUMNS: never[] = [];
+// Các chế độ xem hiện có (xem utils/boardView.ts)
+const VIEWS: BoardView[] = ['board', 'list'];
 
 export function BoardPage() {
   // Route /projects/:projectId luôn có tham số này
@@ -191,6 +197,9 @@ export function BoardPage() {
     },
     [setSearchParams],
   );
+
+  // Chế độ xem (?view=) và cách sắp xếp Danh sách (?sort=&dir=): đọc/ghi qua updateParams ở trên
+  const { view, sort, setView, setSort } = useBoardView(projectId, searchParams, updateParams);
 
   // Thẻ đang mở lưu trên URL (?task=<id>) để tải lại trang hoặc gửi đường dẫn vẫn mở đúng thẻ.
   const openTaskId = searchParams.get('task');
@@ -473,28 +482,39 @@ export function BoardPage() {
         onRetry={reload}
         notice={notice}
         members={members}
+        trailing={<ViewSwitcher views={VIEWS} view={view} onChange={setView} />}
       />
 
       <div className={styles.body}>
         <div className={styles.boardArea}>
-          <Board
-            board={board}
-            savingTaskIds={savingTaskIds}
-            savingColumnIds={savingColumnIds}
-            taskDragDisabled={boardPartial}
-            collapsedColumnIds={collapsedIds}
-            onToggleCollapse={toggleCollapsed}
-            onMoveTask={handleMoveTask}
-            onMoveColumn={handleMoveColumn}
-            onCreateColumn={createColumn}
-            onRename={renameColumn}
-            onSetDone={setColumnDone}
-            onDelete={deleteColumn}
-            onCreateTask={handleCreateTask}
-            onOpenTask={openTask}
-            onQuickEdit={quickEdit}
-            members={members}
-          />
+          {view === 'list' ? (
+            <TaskListView
+              board={board}
+              sort={sort}
+              onSortChange={setSort}
+              onOpenTask={openTask}
+              savingTaskIds={savingTaskIds}
+            />
+          ) : (
+            <Board
+              board={board}
+              savingTaskIds={savingTaskIds}
+              savingColumnIds={savingColumnIds}
+              taskDragDisabled={boardPartial}
+              collapsedColumnIds={collapsedIds}
+              onToggleCollapse={toggleCollapsed}
+              onMoveTask={handleMoveTask}
+              onMoveColumn={handleMoveColumn}
+              onCreateColumn={createColumn}
+              onRename={renameColumn}
+              onSetDone={setColumnDone}
+              onDelete={deleteColumn}
+              onCreateTask={handleCreateTask}
+              onOpenTask={openTask}
+              onQuickEdit={quickEdit}
+              members={members}
+            />
+          )}
         </div>
 
         {/* Khung phụ: đầu cố định (thanh tab + nút ×), thân cuộn. Các panel luôn mount, chỉ ẩn bằng `hidden`. */}
