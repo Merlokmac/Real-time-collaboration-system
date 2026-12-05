@@ -9,6 +9,7 @@
  */
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { registerOverlay } from '../../utils/overlayState';
 import styles from './DropdownMenu.module.css';
 
 export interface DropdownMenuItem {
@@ -51,6 +52,8 @@ export function DropdownMenu({ trigger, label, items, className }: DropdownMenuP
 
   useEffect(() => {
     if (!open) return;
+    // Báo cho phím tắt toàn trang (useHotkey) biết đang có menu mở
+    const unregisterOverlay = registerOverlay();
     // Focus mục đầu tiên để dùng được bằng bàn phím
     menuRef.current?.querySelector('button')?.focus();
 
@@ -72,6 +75,7 @@ export function DropdownMenu({ trigger, label, items, className }: DropdownMenuP
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     return () => {
+      unregisterOverlay();
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('scroll', close, true);
