@@ -12,7 +12,8 @@
  *   - Id lạ trên URL (nhãn đã xóa, người đã rời dự án): ô chọn hiện "Không rõ", kết quả 0 thẻ, người dùng bấm Xóa lọc.
  *   - Điện thoại (≤ 640px): các ô lọc thu vào nút "Lọc" (kèm số tiêu chí đang bật).
  */
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
+import { flushSync } from 'react-dom';
 import type { BoardFilter } from '../../api/board';
 import { getErrorMessage } from '../../api/client';
 import type { Label, ProjectMember } from '../../types';
@@ -21,7 +22,14 @@ import { Button } from '../common/Button';
 import { ErrorMessage } from '../common/ErrorMessage';
 import styles from './BoardFilters.module.css';
 
+/** Thao tác cha có thể gọi (phím tắt `/` ở BoardPage) */
+export interface BoardFiltersHandle {
+  /** Đưa focus vào ô tìm kiếm; trên điện thoại mở phần bộ lọc đang thu gọn ra trước */
+  focusSearch: () => void;
+}
+
 interface BoardFiltersProps {
+  ref?: Ref<BoardFiltersHandle>;
   /** Bộ lọc đang áp dụng (từ URL) */
   filter: BoardFilter;
   /** Chữ đang gõ trong ô tìm kiếm (có thể chưa được ghi lên URL) */
@@ -47,6 +55,7 @@ interface BoardFiltersProps {
 }
 
 export function BoardFilters({
+  ref,
   filter,
   searchText,
   onSearchTextChange,
@@ -63,6 +72,14 @@ export function BoardFilters({
 }: BoardFiltersProps) {
   const id = useId();
   const [open, setOpen] = useState(false); // chỉ có tác dụng ở điện thoại
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => ({
+    focusSearch: () => {
+      // Ô bị display:none khi bộ lọc thu gọn thì không focus được: mở ra và vẽ xong ngay (flushSync) rồi mới focus
+      flushSync(() => setOpen(true));
+      searchInputRef.current?.focus();
+    },
+  }));
   // Bộ lọc ĐÃ áp dụng (theo URL), dùng cho trạng thái rỗng / số thẻ: không tính chữ đang gõ dở (chưa debounce xong)
   const applied = countActive(filter) > 0;
   // Có gì đó để xóa (kể cả chữ đang gõ dở): quyết định nút "Xóa lọc"
@@ -96,6 +113,7 @@ export function BoardFilters({
               Tìm thẻ theo tiêu đề
             </label>
             <input
+              ref={searchInputRef}
               id={`${id}-q`}
               type="search"
               className={styles.input}

@@ -27,11 +27,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, getErrorMessage } from '../api/client';
 import { ActivityFeed } from '../components/activity/ActivityFeed';
 import { Board } from '../components/board/Board';
-import { BoardFilters } from '../components/board/BoardFilters';
+import { BoardFilters, type BoardFiltersHandle } from '../components/board/BoardFilters';
 import { LabelManager } from '../components/board/LabelManager';
 import { QuickEditToast } from '../components/board/QuickEditToast';
 import { ViewSwitcher } from '../components/board/ViewSwitcher';
 import { CalendarView } from '../components/calendar/CalendarView';
+import { ShortcutsHelpModal } from '../components/command/ShortcutsHelpModal';
 import { ChatPanel } from '../components/chat/ChatPanel';
 import { Button } from '../components/common/Button';
 import { DropdownMenu } from '../components/common/DropdownMenu';
@@ -50,6 +51,7 @@ import { useBoardRealtime } from '../hooks/useBoardRealtime';
 import { useBoardView } from '../hooks/useBoardView';
 import { useDebounce } from '../hooks/useDebounce';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useHotkey } from '../hooks/useHotkey';
 import { useMemberOptions } from '../hooks/useMemberOptions';
 import { useQuickEdit } from '../hooks/useQuickEdit';
 import { MEDIA } from '../styles/breakpoints';
@@ -355,6 +357,30 @@ export function BoardPage() {
     onTaskDeleted: setDeletedTaskId,
   });
 
+  // ---------- Phím tắt của trang bảng ----------
+  // Chỉ phím một chữ, KHÔNG dùng Space/Enter (dnd-kit dùng để nhấc/thả thẻ). useHotkey tự im khi đang gõ, đang ghép chữ
+  // tiếng Việt, có Modal/menu/bảng lệnh mở hoặc đang kéo thẻ. Khai báo trước các `return` sớm bên dưới (quy tắc hook).
+  const filtersRef = useRef<BoardFiltersHandle>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const switchView = useCallback(
+    (next: BoardView) => {
+      // Đang chạy thao tác hàng loạt thì khóa đổi view (giống ViewSwitcher); view không có trong VIEWS thì bỏ qua
+      if (bulkBusy || !VIEWS.includes(next) || next === view) return;
+      setView(next);
+    },
+    [bulkBusy, view, setView],
+  );
+  useHotkey('/', (e) => {
+    // Chặn ký tự "/" lọt vào ô tìm kiếm vừa được focus
+    if (!filtersRef.current) return;
+    e.preventDefault();
+    filtersRef.current.focusSearch();
+  });
+  useHotkey('b', () => switchView('board'));
+  useHotkey('l', () => switchView('list'));
+  useHotkey('c', () => switchView('calendar'));
+  useHotkey('?', () => setShortcutsOpen(true));
+
   const handleCreateTask = useCallback(
     async (columnId: string, title: string) => {
       const task = await createTask(columnId, title);
@@ -474,6 +500,7 @@ export function BoardPage() {
       </div>
 
       <BoardFilters
+        ref={filtersRef}
         filter={filter}
         searchText={qInput}
         onSearchTextChange={setQInput}
@@ -594,6 +621,8 @@ export function BoardPage() {
           </div>
         </aside>
       </div>
+
+      {shortcutsOpen && <ShortcutsHelpModal onClose={() => setShortcutsOpen(false)} />}
 
       {inviting && isOwner && <InviteMemberDialog projectId={projectId} onClose={() => setInviting(false)} />}
 
