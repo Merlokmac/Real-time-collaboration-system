@@ -23,7 +23,7 @@
  * Không dùng PageContainer: bảng phải chiếm hết chiều ngang và chiều cao còn lại để cuộn ngang.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError, getErrorMessage } from '../api/client';
 import { ActivityFeed } from '../components/activity/ActivityFeed';
 import { Board } from '../components/board/Board';
@@ -129,7 +129,17 @@ export function BoardPage() {
   } = useBoard(projectId, filter);
   useDocumentTitle(project?.name ?? 'Bảng dự án');
   const navigate = useNavigate();
-  const [moveError, setMoveError] = useState<string | null>(null);
+  const location = useLocation();
+  // Thông báo từ trang trước (tạo dự án từ mẫu dựng chưa xong): đọc một lần lúc mở trang, hiện bằng toast sẵn có,
+  // rồi xóa khỏi history state (replace) để tải lại trang không hiện lại. Trang cha luôn remount BoardPage khi vào từ Dự án của tôi.
+  const [moveError, setMoveError] = useState<string | null>(() => {
+    const notice = (location.state as { notice?: unknown } | null)?.notice;
+    return typeof notice === 'string' ? notice : null;
+  });
+  useEffect(() => {
+    if ((location.state as { notice?: unknown } | null)?.notice === undefined) return;
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location.state, location.pathname, location.search, navigate]);
   // Khung phụ bên phải: mở/đóng và đang ở tab nào (nhớ tab cuối để nút "Bảng phụ" trên điện thoại mở lại đúng chỗ)
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('chat');

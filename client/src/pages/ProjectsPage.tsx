@@ -207,7 +207,8 @@ export function ProjectsPage() {
       {creating && (
         <CreateProjectModal
           onClose={() => setCreating(false)}
-          onCreated={(project) => navigate(`/projects/${project.id}`)}
+          // notice (nếu có): dự án đã tạo nhưng dựng mẫu lỗi giữa chừng; BoardPage đọc từ location.state rồi xóa
+          onCreated={(project, notice) => navigate(`/projects/${project.id}`, notice ? { state: { notice } } : undefined)}
         />
       )}
     </PageContainer>

@@ -1,11 +1,22 @@
 /*
  * Hộp thoại tạo dự án. Tạo thành công thì gọi onCreated(project) — trang cha chuyển vào /projects/:id.
- * Trong lúc đang gửi không cho đóng (Esc / bấm nền / Hủy) để tránh tưởng đã hủy mà thực ra dự án vẫn được tạo.
+ * Trong lúc đang gửi không cho đóng (Esc / bấm nền / Hủy) và khóa ô nhập/chọn mẫu, để tránh tưởng đã hủy
+ * mà thực ra dự án vẫn được tạo.
+ *
+ * Mẫu dự án (G11):
+ *   - "Trống": chỉ đúng 1 request createProject như trước (không gọi getBoard hay gì thêm).
+ *   - Mẫu khác: createProject rồi applyProjectTemplate (chuỗi request tuần tự, không nguyên tử).
+ *     Tiến độ hiển thị tính CẢ request createProject (là bước 1) để số trên nút nhất quán với "k/tổng" trong thông báo lỗi.
+ *   - Dựng mẫu lỗi giữa chừng: dự án đã được tạo (và không bị xóa) nên VẪN gọi onCreated(project, notice) để người dùng
+ *     vào dự án; thông báo được trang cha chuyển sang trang bảng (hộp thoại này sẽ bị đóng khi đổi trang).
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { getErrorMessage, getFieldErrors } from '../../api/client';
 import { createProject } from '../../api/projects';
+import { applyProjectTemplate, TemplateApplyError } from '../../api/projectTemplate';
 import type { Project } from '../../types';
+import { textColorOn } from '../../utils/color';
+import { countTemplateRequests, DEFAULT_TEMPLATE_ID, findTemplate, PROJECT_TEMPLATES } from '../../utils/projectTemplates';
 import { compactErrors, LIMITS, validateProjectDescription, validateProjectName } from '../../utils/validation';
 import { Button } from '../common/Button';
 import { ErrorMessage } from '../common/ErrorMessage';
@@ -16,7 +27,8 @@ import styles from './CreateProjectModal.module.css';
 
 interface CreateProjectModalProps {
   onClose: () => void;
-  onCreated: (project: Project) => void;
+  /** `notice` chỉ có khi dự án đã tạo nhưng dựng mẫu chưa xong */
+  onCreated: (project: Project, notice?: string) => void;
 }
 
 type Field = 'name' | 'description';
@@ -30,6 +42,19 @@ export function CreateProjectModal({ onClose, onCreated }: CreateProjectModalPro
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE_ID);
+  // Tiến độ dựng mẫu (gồm cả createProject); null = chưa tới bước dựng mẫu
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const templateLabelId = useId();
+  const previewId = useId();
+  const template = findTemplate(templateId);
+
+  // Hủy chuỗi request đang chạy khi hộp thoại bị gỡ (ví dụ người dùng đổi trang); tạo lại controller mỗi lần mount (StrictMode)
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    abortRef.current = new AbortController();
+    return () => abortRef.current?.abort();
+  }, []);
 
   const handleClose = () => {
     if (!submitting) onClose();
@@ -53,7 +78,29 @@ export function CreateProjectModal({ onClose, onCreated }: CreateProjectModalPro
     try {
       const desc = description.trim();
       const project = await createProject({ name: name.trim(), ...(desc ? { description: desc } : {}) });
-      onCreated(project);
+      const templateRequests = countTemplateRequests(template);
+      if (templateRequests === 0) {
+        onCreated(project);
+        return;
+      }
+      setProgress({ done: 1, total: 1 + templateRequests });
+      try {
+        await applyProjectTemplate(
+          project.id,
+          template,
+          (done, total) => setProgress({ done: done + 1, total: total + 1 }),
+          abortRef.current?.signal,
+        );
+        onCreated(project);
+      } catch (err) {
+        // Đã bị gỡ (người dùng rời trang): không kéo họ quay lại dự án
+        if (abortRef.current?.signal.aborted) return;
+        const detail =
+          err instanceof TemplateApplyError
+            ? `(${err.done + 1}/${err.total + 1}): lỗi khi ${err.step} - ${getErrorMessage(err.cause)}`
+            : `: ${getErrorMessage(err)}`;
+        onCreated(project, `Đã tạo dự án nhưng chưa dựng xong mẫu ${detail}`);
+      }
     } catch (err) {
       const fieldErrors = getFieldErrors(err);
       setErrors(fieldErrors);
@@ -73,7 +120,7 @@ export function CreateProjectModal({ onClose, onCreated }: CreateProjectModalPro
           </Button>
           {/* Nút nằm ngoài <form> (ở chân hộp thoại) nên nối vào form bằng thuộc tính form */}
           <Button type="submit" form={FORM_ID} loading={submitting}>
-            {submitting ? 'Đang tạo…' : 'Tạo dự án'}
+            {progress ? `Đang dựng mẫu… ${progress.done}/${progress.total}` : submitting ? 'Đang tạo…' : 'Tạo dự án'}
           </Button>
         </>
       }
@@ -105,6 +152,62 @@ export function CreateProjectModal({ onClose, onCreated }: CreateProjectModalPro
           hint={`${description.trim().length}/${LIMITS.projectDescriptionMax} ký tự`}
           maxLength={LIMITS.projectDescriptionMax}
         />
+        <div className={styles.templates}>
+          <span id={templateLabelId} className={styles.templatesLabel}>
+            Mẫu dự án
+          </span>
+          {/* Radio gốc của trình duyệt: mũi tên chuyển lựa chọn, Tab ra khỏi nhóm; chạy khỏi cần code phím riêng */}
+          <div role="radiogroup" aria-labelledby={templateLabelId} className={styles.templateList}>
+            {PROJECT_TEMPLATES.map((t) => (
+              <label key={t.id} className={`${styles.templateOption} ${t.id === templateId ? styles.selected : ''}`}>
+                <input
+                  type="radio"
+                  name="template"
+                  value={t.id}
+                  checked={t.id === templateId}
+                  onChange={() => setTemplateId(t.id)}
+                  disabled={submitting}
+                  aria-describedby={previewId}
+                />
+                <span className={styles.templateText}>
+                  <span className={styles.templateName}>{t.name}</span>
+                  <span className={styles.templateDesc}>{t.description}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {/* Xem trước mẫu đang chọn; aria-live để người đọc màn hình nghe được khi đổi mẫu */}
+          <div id={previewId} className={styles.preview} aria-live="polite">
+            {template.columns.length === 0 ? (
+              <p className={styles.previewNote}>Giữ ba cột mặc định: Cần làm, Đang làm, Hoàn thành. Không có nhãn dựng sẵn.</p>
+            ) : (
+              <>
+                <p className={styles.previewTitle}>Cột (theo thứ tự)</p>
+                <ol className={styles.columnList}>
+                  {template.columns.map((c) => (
+                    <li key={c.name} className={styles.columnItem}>
+                      {c.name}
+                      {c.isDone && (
+                        <span className={styles.doneMark} title="Cột hoàn thành" aria-label="(cột hoàn thành)">
+                          {' '}
+                          ✓
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+                <p className={styles.previewTitle}>Nhãn</p>
+                <ul className={styles.chipList}>
+                  {template.labels.map((l) => (
+                    <li key={l.name} className={styles.chip} style={{ background: l.color, color: textColorOn(l.color) }}>
+                      {l.name}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        </div>
       </form>
     </Modal>
   );
