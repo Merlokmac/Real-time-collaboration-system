@@ -11,7 +11,7 @@ export interface FormattedNotification {
   actionText: string;
   /** Đối tượng nổi bật (tên thẻ hoặc tên dự án) */
   subject: string;
-  /** Đoạn trích nội dung bình luận (chỉ dùng cho comment.created, có thể là bản cũ lúc tạo) */
+  /** Đoạn trích nội dung bình luận (comment.created / comment.mentioned, có thể là bản cũ lúc tạo) */
   preview?: string;
   /** Tên dự án hiển thị ở dòng phụ (trùng subject với lời mời thì component có thể ẩn bớt) */
   projectName: string;
@@ -57,6 +57,18 @@ export function formatNotification(item: NotificationItem): FormattedNotificatio
       return {
         actorName,
         actionText: taskTitle ? 'đã bình luận trong' : 'đã bình luận trong dự án',
+        subject: taskTitle ?? projectName,
+        preview: readPreview(item.meta),
+        projectName,
+        hasTask,
+        targetUrl,
+      };
+
+    // Chưa có ở server (backend-issues.md mục 21); `meta.preview` giống comment.created nếu backend gửi kèm
+    case 'comment.mentioned':
+      return {
+        actorName,
+        actionText: taskTitle ? 'đã nhắc đến bạn trong bình luận ở' : 'đã nhắc đến bạn trong một bình luận ở dự án',
         subject: taskTitle ?? projectName,
         preview: readPreview(item.meta),
         projectName,

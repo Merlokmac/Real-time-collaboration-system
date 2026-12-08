@@ -187,8 +187,12 @@ export interface ActivityLog {
 
 // ---------- Thông báo ----------
 
-/** Các loại thông báo backend hiện sinh ra (notifications.service.ts `NotificationType`) */
-export type NotificationType = 'task.assigned' | 'comment.created' | 'invitation.accepted';
+/**
+ * Các loại thông báo backend hiện sinh ra (notifications.service.ts `NotificationType`).
+ * `comment.mentioned` CHƯA có ở server: client làm sẵn phần hiển thị để khi backend thêm (backend-issues.md mục 21)
+ * thì chuông thông báo hiện đúng, không cần sửa thêm.
+ */
+export type NotificationType = 'task.assigned' | 'comment.created' | 'comment.mentioned' | 'invitation.accepted';
 
 /**
  * Một thông báo của người đăng nhập (GET /notifications và sự kiện `notification:created`).
