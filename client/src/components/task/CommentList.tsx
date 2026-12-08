@@ -109,7 +109,7 @@ export function CommentList({ projectId, taskId, isOwner, roomJoinSeq, members, 
         {nextCursor ? '+' : ''})
       </h3>
 
-      <CommentComposer onSend={comments.send} onDirtyChange={setComposerDirty} />
+      <CommentComposer members={members} onSend={comments.send} onDirtyChange={setComposerDirty} />
 
       {loading && items.length === 0 && pending.length === 0 && (
         <p className={styles.status} role="status">
