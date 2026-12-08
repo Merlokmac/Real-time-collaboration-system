@@ -84,6 +84,15 @@
   overflow-wrap: anywhere;
 }
 
+/* @nhắc tên: nền nhẹ + chữ đậm; --color-primary-text/soft đã có bản chế độ tối nên đủ tương phản ở cả hai chế độ */
+.mention {
+  padding: 0 2px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+
 .tools {
   display: flex;
   flex-wrap: wrap;

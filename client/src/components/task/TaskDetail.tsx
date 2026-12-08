@@ -515,6 +515,7 @@ export function TaskDetail({
             taskId={taskId}
             isOwner={isOwner}
             roomJoinSeq={roomJoinSeq}
+            members={members}
             onUnsavedChange={setCommentUnsaved}
             onTaskGone={handleCommentTaskGone}
           />

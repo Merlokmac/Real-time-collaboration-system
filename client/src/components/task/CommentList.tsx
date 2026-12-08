@@ -10,16 +10,20 @@
  *
  * Sau khi xóa xong, focus được đưa về tiêu đề khu bình luận: nút "Xóa" vừa biến mất nên không để focus rơi xuống body.
  *
+ * @nhắc tên: nội dung hiển thị qua `CommentText` (tô nổi "@Tên" của thành viên hiện tại, dựng bằng phần tử React, không dùng
+ * innerHTML nên chữ như <script> vẫn chỉ là văn bản). `members` null (chưa tải) thì hiện chữ thuần. Ô SỬA chưa có gợi ý.
+ *
  * `onUnsavedChange(true)` khi còn thứ có thể mất nếu đóng chi tiết thẻ: ô soạn có chữ, đang sửa một bình luận, hoặc còn
  * bản tạm (đang gửi / gửi lỗi). TaskDetail giữ cờ này RIÊNG với bản nháp thẻ (`draft.dirty`) để hỏi lại trước khi đóng.
  */
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { getErrorMessage } from '../../api/client';
-import type { Comment } from '../../types';
+import type { Comment, ProjectMember } from '../../types';
 import { useAuth } from '../../hooks/useAuth';
 import { useTaskComments } from '../../hooks/useTaskComments';
 import { useTaskCommentsRealtime } from '../../hooks/useTaskCommentsRealtime';
 import { formatDateTime, formatRelativeTime } from '../../utils/format';
+import { splitMentions } from '../../utils/mentions';
 import { Avatar } from '../common/Avatar';
 import { Button } from '../common/Button';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -37,11 +41,13 @@ interface CommentListProps {
   roomJoinSeq: number;
   /** Có bình luận chưa gửi / đang sửa dở hay không */
   onUnsavedChange?: (unsaved: boolean) => void;
+  /** Thành viên dự án để gợi ý/tô nổi @tên; null = chưa tải */
+  members: ProjectMember[] | null;
   /** Server báo thẻ không còn (404 khi gửi bình luận) */
   onTaskGone?: () => void;
 }
 
-export function CommentList({ projectId, taskId, isOwner, roomJoinSeq, onUnsavedChange, onTaskGone }: CommentListProps) {
+export function CommentList({ projectId, taskId, isOwner, roomJoinSeq, members, onUnsavedChange, onTaskGone }: CommentListProps) {
   const { user } = useAuth();
   const comments = useTaskComments(projectId, taskId, { onTaskGone });
   useTaskCommentsRealtime(
@@ -54,6 +60,7 @@ export function CommentList({ projectId, taskId, isOwner, roomJoinSeq, onUnsaved
     },
     roomJoinSeq,
   );
+  const memberNames = useMemo(() => (members ? members.map((m) => m.user.name) : null), [members]);
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -133,7 +140,7 @@ export function CommentList({ projectId, taskId, isOwner, roomJoinSeq, onUnsaved
                     {p.status === 'failed' ? 'Chưa gửi được' : 'Đang gửi…'}
                   </span>
                 </div>
-                <p className={styles.text}>{p.content}</p>
+                <CommentText content={p.content} memberNames={memberNames} />
                 {/* Lỗi không thử lại được (thẻ đã bị xóa, mất quyền): không có "Gửi lại", chỉ còn chữ để chép và nút Hủy */}
                 {p.error && <ErrorMessage>{p.error}</ErrorMessage>}
                 {p.status === 'failed' && (
@@ -158,6 +165,7 @@ export function CommentList({ projectId, taskId, isOwner, roomJoinSeq, onUnsaved
               <CommentItem
                 key={comment.id}
                 comment={comment}
+                memberNames={memberNames}
                 canEdit={isAuthor}
                 canDelete={isAuthor || isOwner}
                 onEdit={comments.edit}
@@ -199,8 +207,30 @@ export function CommentList({ projectId, taskId, isOwner, roomJoinSeq, onUnsaved
   );
 }
 
+/** Nội dung bình luận; "@Tên" đúng tên thành viên được tô nổi. Giữ `white-space: pre-wrap` ở `.text` cho xuống dòng. */
+function CommentText({ content, memberNames }: { content: string; memberNames: readonly string[] | null }) {
+  const segments = useMemo(
+    () => (memberNames ? splitMentions(content, memberNames) : [{ type: 'text' as const, value: content }]),
+    [content, memberNames],
+  );
+  return (
+    <p className={styles.text}>
+      {segments.map((seg, i) =>
+        seg.type === 'mention' ? (
+          <span key={i} className={styles.mention}>
+            {seg.value}
+          </span>
+        ) : (
+          seg.value
+        ),
+      )}
+    </p>
+  );
+}
+
 interface CommentItemProps {
   comment: Comment;
+  memberNames: readonly string[] | null;
   canEdit: boolean;
   canDelete: boolean;
   onEdit: (commentId: string, content: string) => Promise<void>;
@@ -209,7 +239,7 @@ interface CommentItemProps {
   onEditingChange: (commentId: string, editing: boolean) => void;
 }
 
-function CommentItem({ comment, canEdit, canDelete, onEdit, onRequestDelete, onEditingChange }: CommentItemProps) {
+function CommentItem({ comment, memberNames, canEdit, canDelete, onEdit, onRequestDelete, onEditingChange }: CommentItemProps) {
   const [editing, setEditing] = useState(false);
 
   // Cleanup chạy cả khi bình luận biến mất lúc đang sửa (người khác xóa) nên cờ không bị kẹt ở "đang sửa"
@@ -241,7 +271,7 @@ function CommentItem({ comment, canEdit, canDelete, onEdit, onRequestDelete, onE
             onCancel={() => setEditing(false)}
           />
         ) : (
-          <p className={styles.text}>{comment.content}</p>
+          <CommentText content={comment.content} memberNames={memberNames} />
         )}
 
         {!editing && (canEdit || canDelete) && (
