@@ -9,6 +9,7 @@
  */
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { registerOverlay } from '../../utils/overlayState';
 import styles from './DropdownMenu.module.css';
 
 export interface DropdownMenuItem {
@@ -24,9 +25,11 @@ interface DropdownMenuProps {
   label: string;
   items: DropdownMenuItem[];
   className?: string;
+  /** Khóa nút (ví dụ thẻ đang chờ server lưu) */
+  disabled?: boolean;
 }
 
-export function DropdownMenu({ trigger, label, items, className }: DropdownMenuProps) {
+export function DropdownMenu({ trigger, label, items, className, disabled }: DropdownMenuProps) {
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -40,12 +43,19 @@ export function DropdownMenu({ trigger, label, items, className }: DropdownMenuP
     }
     const rect = buttonRef.current?.getBoundingClientRect();
     if (!rect) return;
-    // Canh mép phải menu theo mép phải nút, nằm ngay dưới nút
-    setPosition({ top: rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right) });
+    // Menu rộng tối thiểu 200px + 8px lề: nếu nút sát mép trái (rect.right < 208) thì neo trái để không bị cắt khỏi viewport
+    const top = rect.bottom + 4;
+    if (rect.right < 208) {
+      setPosition({ top, left: Math.max(8, rect.left) });
+    } else {
+      setPosition({ top, right: Math.max(8, window.innerWidth - rect.right) });
+    }
   }
 
   useEffect(() => {
     if (!open) return;
+    // Báo cho phím tắt toàn trang (useHotkey) biết đang có menu mở
+    const unregisterOverlay = registerOverlay();
     // Focus mục đầu tiên để dùng được bằng bàn phím
     menuRef.current?.querySelector('button')?.focus();
 
@@ -67,6 +77,7 @@ export function DropdownMenu({ trigger, label, items, className }: DropdownMenuP
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     return () => {
+      unregisterOverlay();
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('scroll', close, true);
@@ -85,6 +96,7 @@ export function DropdownMenu({ trigger, label, items, className }: DropdownMenuP
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
+        disabled={disabled}
       >
         {trigger}
       </button>
@@ -99,6 +111,8 @@ export function DropdownMenu({ trigger, label, items, className }: DropdownMenuP
                 className={`${styles.item} ${item.danger ? styles.danger : ''}`}
                 onClick={() => {
                   setPosition(null);
+                  // Trả focus về nút trigger TRƯỚC onSelect để Modal (lưu document.activeElement lúc mount) trả focus đúng khi đóng
+                  buttonRef.current?.focus();
                   item.onSelect();
                 }}
               >

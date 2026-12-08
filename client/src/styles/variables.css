@@ -13,6 +13,8 @@
   --color-primary: #2563eb;
   --color-primary-hover: #1d4ed8;
   --color-primary-soft: #dbeafe;
+  /* Màu chữ/liên kết màu chính. Chế độ sáng trùng --color-primary; chế độ tối cần màu sáng hơn để chữ đủ tương phản trên nền tối. */
+  --color-primary-text: #2563eb;
   --color-on-primary: #ffffff;
 
   /* Nền và chữ */
@@ -27,15 +29,30 @@
 
   /* Trạng thái */
   --color-danger: #dc2626;
+  /* Nền đặc của nút/huy hiệu nguy hiểm (chữ trắng nằm trên). Chế độ sáng trùng --color-danger. */
+  --color-danger-solid: #dc2626;
   --color-danger-soft: #fee2e2;
   --color-danger-text: #991b1b;
   --color-success: #16a34a;
   --color-success-soft: #dcfce7;
+  --color-success-text: #166534;
   --color-warning: #d97706;
   --color-warning-soft: #fef3c7;
+  --color-warning-text: #92400e;
 
   /* Nền tối phía sau hộp thoại */
   --color-backdrop: rgb(15 23 42 / 0.5);
+
+  /* Lớp phủ mờ khi rê chuột / nền nhẹ (trong suốt để hợp với mọi nền) */
+  --color-hover: rgb(15 23 42 / 0.06);
+  --color-hover-strong: rgb(15 23 42 / 0.08);
+  --color-hover-faint: rgb(15 23 42 / 0.04);
+  --color-danger-border: rgb(220 38 38 / 0.25);
+  --color-danger-hover: rgb(153 27 27 / 0.12);
+  --color-primary-faint: rgb(37 99 235 / 0.05);
+  /* Hai vệt sáng mờ ở nền trang đăng nhập */
+  --color-glow-primary: rgb(37 99 235 / 0.1);
+  --color-glow-success: rgb(22 163 74 / 0.08);
 
   /* Nền ảnh đại diện chữ cái (Avatar chọn 1 trong 6 màu theo id người dùng) */
   --avatar-1: #2563eb;
@@ -84,6 +101,110 @@
   --column-width: 280px;
   --control-height: 40px;
   --focus-ring: 0 0 0 3px rgb(37 99 235 / 0.35);
+
+  /* Cho trình duyệt vẽ ô chọn ngày, thanh cuộn... theo đúng chế độ màu */
+  color-scheme: light;
+}
+
+/*
+ * Chế độ tối. Hai khối bên dưới có NỘI DUNG GIỐNG HỆT NHAU (CSS không cho dùng chung một khối cho hai điều kiện):
+ *   1. data-theme="dark": người dùng chọn "Tối".
+ *   2. Không có data-theme (chọn "Theo hệ thống") và hệ điều hành đang ở chế độ tối.
+ * Chọn "Sáng" (data-theme="light") thì khối 2 không áp dụng. Sửa màu thì sửa cả hai khối.
+ * Độ tương phản chữ đã đo theo WCAG 2.1 (xem ghi chú commit).
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-primary: #3b6fe0;
+  --color-primary-hover: #2f5fcb;
+  --color-primary-soft: #1c2f57;
+  --color-primary-text: #8bb2ff;
+  --color-on-primary: #ffffff;
+
+  --color-bg: #0f1420;
+  --color-surface: #171e2d;
+  --color-surface-muted: #212a3b;
+  --color-border: #313c52;
+  --color-border-strong: #4a5875;
+  --color-text: #e6eaf2;
+  --color-text-muted: #a4aec1;
+  --color-text-subtle: #8591a6;
+
+  --color-danger: #f87171;
+  --color-danger-solid: #c93636;
+  --color-danger-soft: #4a1d22;
+  --color-danger-text: #fecaca;
+  --color-success: #4ade80;
+  --color-success-soft: #143723;
+  --color-success-text: #bbf7d0;
+  --color-warning: #fbbf24;
+  --color-warning-soft: #43300c;
+  --color-warning-text: #fde68a;
+
+  --color-backdrop: rgb(0 0 0 / 0.65);
+
+  --color-hover: rgb(255 255 255 / 0.08);
+  --color-hover-strong: rgb(255 255 255 / 0.12);
+  --color-hover-faint: rgb(255 255 255 / 0.05);
+  --color-danger-border: rgb(248 113 113 / 0.4);
+  --color-danger-hover: rgb(248 113 113 / 0.16);
+  --color-primary-faint: rgb(139 178 255 / 0.08);
+  --color-glow-primary: rgb(59 111 224 / 0.18);
+  --color-glow-success: rgb(34 163 85 / 0.12);
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
+  --focus-ring: 0 0 0 3px rgb(139 178 255 / 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+
+    --color-primary: #3b6fe0;
+    --color-primary-hover: #2f5fcb;
+    --color-primary-soft: #1c2f57;
+    --color-primary-text: #8bb2ff;
+    --color-on-primary: #ffffff;
+
+    --color-bg: #0f1420;
+    --color-surface: #171e2d;
+    --color-surface-muted: #212a3b;
+    --color-border: #313c52;
+    --color-border-strong: #4a5875;
+    --color-text: #e6eaf2;
+    --color-text-muted: #a4aec1;
+    --color-text-subtle: #8591a6;
+
+    --color-danger: #f87171;
+    --color-danger-solid: #c93636;
+    --color-danger-soft: #4a1d22;
+    --color-danger-text: #fecaca;
+    --color-success: #4ade80;
+    --color-success-soft: #143723;
+    --color-success-text: #bbf7d0;
+    --color-warning: #fbbf24;
+    --color-warning-soft: #43300c;
+    --color-warning-text: #fde68a;
+
+    --color-backdrop: rgb(0 0 0 / 0.65);
+
+    --color-hover: rgb(255 255 255 / 0.08);
+    --color-hover-strong: rgb(255 255 255 / 0.12);
+    --color-hover-faint: rgb(255 255 255 / 0.05);
+    --color-danger-border: rgb(248 113 113 / 0.4);
+    --color-danger-hover: rgb(248 113 113 / 0.16);
+    --color-primary-faint: rgb(139 178 255 / 0.08);
+    --color-glow-primary: rgb(59 111 224 / 0.18);
+    --color-glow-success: rgb(34 163 85 / 0.12);
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
+    --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
+    --focus-ring: 0 0 0 3px rgb(139 178 255 / 0.5);
+  }
 }
 
 /* Điện thoại: thu khoảng cách lề, ô nhập cao hơn cho dễ chạm */

@@ -10,7 +10,7 @@
  */
 import type { TaskChanges, TaskDraft } from '../../hooks/useTaskDraft';
 import type { Label, ProjectMember, Task } from '../../types';
-import { formatDate } from '../../utils/format';
+import { formatDueDay } from '../../utils/dates';
 import { Button } from '../common/Button';
 import styles from './VersionConflict.module.css';
 
@@ -40,8 +40,11 @@ export function VersionConflict({ current, draft, changes, members, labels, subm
     return members?.find((m) => m.userId === userId)?.user.name ?? 'Người dùng khác';
   };
   const labelNames = (ids: string[]) =>
-    ids.length === 0 ? 'Không có nhãn' : ids.map((id) => labels.find((l) => l.id === id)?.name ?? '?').join(', ');
-  const dueText = (day: string | null) => (day ? formatDate(`${day}T00:00:00.000Z`) : 'Không có hạn');
+    ids.length === 0 ? 'Không có nhãn' : ids
+      // Nhãn đã bị xóa (bản nháp còn id cũ) thì bỏ qua, không hiện "?"; TaskDetail cũng bỏ id đó khi gửi
+      .flatMap((id) => labels.find((l) => l.id === id)?.name ?? [])
+      .join(', ') || 'Không có nhãn';
+  const dueText = (day: string | null) => (day ? formatDueDay(day) : 'Không có hạn');
 
   const rows = (Object.keys(changes) as (keyof TaskChanges)[]).map((key) => {
     switch (key) {

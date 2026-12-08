@@ -1,0 +1,101 @@
+/* Thanh nằm ở đáy khung danh sách (phần tử flex cuối, danh sách phía trên tự cuộn) */
+.bar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  box-shadow: 0 -4px 12px rgb(15 23 42 / 0.08);
+}
+
+.controls,
+.running,
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.summary {
+  align-items: flex-start;
+}
+
+.summaryText {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.notes {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--color-danger-text);
+  font-size: var(--font-size-sm);
+}
+
+.skipped {
+  flex-basis: 100%;
+  font-size: var(--font-size-sm);
+}
+
+.skipped .notes {
+  color: var(--color-text-muted);
+}
+
+.retryHint {
+  color: var(--color-text-muted);
+  list-style: none;
+  margin-left: calc(-1 * var(--space-5));
+}
+
+.count {
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.group {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.select {
+  min-height: var(--control-height);
+  max-width: 180px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .bar {
+    padding: var(--space-2) var(--space-3);
+    max-height: 55vh;
+    overflow: auto;
+  }
+
+  .group {
+    flex: 1 1 100%;
+  }
+
+  .select {
+    flex: 1;
+    max-width: none;
+  }
+}

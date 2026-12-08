@@ -8,7 +8,8 @@
  */
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type { Task } from '../../types';
+import type { QuickEdit } from '../../hooks/useQuickEdit';
+import type { ProjectMember, Task } from '../../types';
 import { TaskCard } from './TaskCard';
 
 interface SortableTaskCardProps {
@@ -17,9 +18,11 @@ interface SortableTaskCardProps {
   saving: boolean;
   /** Khóa kéo (bảng đang lọc) */
   dragDisabled?: boolean;
+  onQuickEdit: (task: Task, edit: QuickEdit) => void;
+  members: ProjectMember[] | null;
 }
 
-export function SortableTaskCard({ task, onOpen, saving, dragDisabled = false }: SortableTaskCardProps) {
+export function SortableTaskCard({ task, onOpen, saving, dragDisabled = false, onQuickEdit, members }: SortableTaskCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     data: { type: 'task' },
@@ -37,6 +40,8 @@ export function SortableTaskCard({ task, onOpen, saving, dragDisabled = false }:
       onOpen={onOpen}
       placeholder={isDragging}
       saving={saving}
+      onQuickEdit={onQuickEdit}
+      members={members}
     />
   );
 }
