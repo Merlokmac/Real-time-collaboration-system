@@ -1,7 +1,8 @@
+
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { publicUser } from '../../lib/selects';
-import { toPage } from '../../lib/pagination';
+import { toPage, pageCursorWhere } from '../../lib/pagination';
 import type { Ctx } from '../../middlewares/auth';
 import { realtime } from '../../realtime/bridge';
 import { ServerEvents } from '../../realtime/events';
@@ -10,11 +11,10 @@ const messageInclude = { author: { select: publicUser } } satisfies Prisma.Messa
 
 export async function listMessages(projectId: string, opts: { cursor?: string; limit: number }) {
   const rows = await prisma.message.findMany({
-    where: { projectId },
+    where: { projectId, ...pageCursorWhere(opts.cursor) },
     include: messageInclude,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: opts.limit + 1,
-    ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
   });
   return toPage(rows, opts.limit);
 }

@@ -1,7 +1,8 @@
+
 import { Prisma } from '@prisma/client';
 import { prisma, type Db } from '../../lib/prisma';
 import { publicUser } from '../../lib/selects';
-import { toPage } from '../../lib/pagination';
+import { toPage, pageCursorWhere } from '../../lib/pagination';
 import { realtime } from '../../realtime/bridge';
 import { ServerEvents } from '../../realtime/events';
 
@@ -9,7 +10,7 @@ export type ActivityInput = {
   projectId: string;
   actorId: string;
   action: string;
-  entityType: 'project' | 'member' | 'invitation' | 'column' | 'task' | 'label' | 'comment';
+  entityType: 'project' | 'member' | 'invitation' | 'column' | 'task' | 'label' | 'comment' | 'file';
   entityId: string;
   meta?: Prisma.InputJsonValue;
 };
@@ -37,11 +38,11 @@ export async function listActivity(projectId: string, opts: { cursor?: string; l
     where: {
       projectId,
       ...(opts.taskId ? { entityType: 'task', entityId: opts.taskId } : {}),
+      ...pageCursorWhere(opts.cursor),
     },
     include: activityInclude,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: opts.limit + 1,
-    ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
   });
   return toPage(rows, opts.limit);
 }

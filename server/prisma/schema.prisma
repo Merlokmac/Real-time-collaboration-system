@@ -28,17 +28,18 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  memberships         ProjectMember[]
-  invitationsReceived Invitation[]    @relation("InvitationInvitee")
-  invitationsSent     Invitation[]    @relation("InvitationInviter")
-  createdProjects     Project[]
-  assignedTasks       Task[]          @relation("TaskAssignee")
-  createdTasks        Task[]          @relation("TaskCreator")
-  comments            Comment[]
-  messages            Message[]
-  activityLogs        ActivityLog[]
-  notificationsReceived Notification[] @relation("NotificationRecipient")
-  notificationsCaused   Notification[] @relation("NotificationActor")
+  memberships           ProjectMember[]
+  invitationsReceived   Invitation[]    @relation("InvitationInvitee")
+  invitationsSent       Invitation[]    @relation("InvitationInviter")
+  createdProjects       Project[]
+  assignedTasks         Task[]          @relation("TaskAssignee")
+  createdTasks          Task[]          @relation("TaskCreator")
+  comments              Comment[]
+  messages              Message[]
+  activityLogs          ActivityLog[]
+  projectFiles          ProjectFile[]   @relation("ProjectFileUploader")
+  notificationsReceived Notification[]  @relation("NotificationRecipient")
+  notificationsCaused   Notification[]  @relation("NotificationActor")
 
   @@map("users")
 }
@@ -51,14 +52,15 @@ model Project {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  createdBy    User            @relation(fields: [createdById], references: [id])
-  members      ProjectMember[]
-  invitations  Invitation[]
-  columns      Column[]
-  tasks        Task[]
-  labels       Label[]
-  messages     Message[]
-  activityLogs ActivityLog[]
+  createdBy     User            @relation(fields: [createdById], references: [id])
+  members       ProjectMember[]
+  invitations   Invitation[]
+  columns       Column[]
+  tasks         Task[]
+  labels        Label[]
+  messages      Message[]
+  files         ProjectFile[]
+  activityLogs  ActivityLog[]
   notifications Notification[]
 
   @@map("projects")
@@ -128,16 +130,16 @@ model Task {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  project   Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  column    Column           @relation(fields: [columnId], references: [id], onDelete: Restrict)
-  assignee  User?            @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
-  createdBy User             @relation("TaskCreator", fields: [createdById], references: [id])
-  labels    TaskLabel[]
-  comments  Comment[]
-  checklist ChecklistItem[]
+  project       Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  column        Column           @relation(fields: [columnId], references: [id], onDelete: Restrict)
+  assignee      User?            @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy     User             @relation("TaskCreator", fields: [createdById], references: [id])
+  labels        TaskLabel[]
+  comments      Comment[]
+  checklist     ChecklistItem[]
   notifications Notification[]
-  document  TaskDocument?
-  updates   DocumentUpdate[]
+  document      TaskDocument?
+  updates       DocumentUpdate[]
 
   @@index([columnId, position])
   @@index([projectId])
@@ -191,6 +193,7 @@ model Comment {
   taskId    String    @map("task_id")
   authorId  String    @map("author_id")
   content   String
+  mentions  String[]  @default([])
   // id do client sinh ra, dùng để gửi lại không bị trùng
   clientId  String?   @map("client_id")
   editedAt  DateTime? @map("edited_at")
@@ -278,6 +281,23 @@ model DocumentUpdate {
 
   @@index([taskId, id])
   @@map("document_updates")
+}
+
+model ProjectFile {
+  id         String   @id @default(uuid())
+  projectId  String   @map("project_id")
+  uploaderId String   @map("uploader_id")
+  filename   String
+  storageKey String   @unique @map("storage_key")
+  mimeType   String   @map("mime_type")
+  size       Int
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploader User    @relation("ProjectFileUploader", fields: [uploaderId], references: [id])
+
+  @@index([projectId, createdAt])
+  @@map("project_files")
 }
 
 // Bảng phiên đăng nhập cho connect-pg-simple

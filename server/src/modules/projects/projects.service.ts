@@ -1,9 +1,11 @@
+
 import { prisma } from '../../lib/prisma';
 import { badRequest, notFound } from '../../lib/errors';
 import type { Ctx } from '../../middlewares/auth';
 import { realtime } from '../../realtime/bridge';
 import { ServerEvents } from '../../realtime/events';
 import { logActivity, publishActivity } from '../activity/activity.service';
+import { removeProjectFilesFromDisk } from '../files/files.service';
 
 export const DEFAULT_COLUMNS = [
   { name: 'Cần làm', isDone: false },
@@ -89,11 +91,19 @@ export async function deleteProject(ctx: Ctx, projectId: string, confirmName: st
   if (!project) throw notFound('Không tìm thấy dự án');
   if (project.name !== confirmName) throw badRequest('Tên xác nhận không khớp với tên dự án');
 
+  // Lấy danh sách file vật lý trước khi metadata bị xóa theo cascade
+  const privateFiles = await prisma.projectFile.findMany({
+    where: { projectId },
+    select: { storageKey: true },
+  });
+
   // Thẻ tham chiếu cột bằng Restrict nên xóa thẻ trước, phần còn lại cascade theo project
   await prisma.$transaction([
     prisma.task.deleteMany({ where: { projectId } }),
     prisma.project.delete({ where: { id: projectId } }),
   ]);
+
+  await removeProjectFilesFromDisk(privateFiles.map((file) => file.storageKey));
 
   realtime.toProject(projectId, ServerEvents.projectDeleted, { projectId });
   realtime.closeProject(projectId);

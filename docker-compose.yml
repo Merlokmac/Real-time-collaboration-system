@@ -1,3 +1,4 @@
+
 services:
   db:
     image: postgres:16-alpine
@@ -11,6 +12,41 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./server/docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kanban -d kanban"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  server:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: "4000"
+      DATABASE_URL: "postgresql://kanban:kanban@db:5432/kanban?schema=public"
+      SESSION_SECRET: "${SESSION_SECRET:?Set SESSION_SECRET in root .env}"
+      CLIENT_ORIGIN: "http://localhost:8080"
+      UPLOAD_DIR: /app/uploads
+      FILES_DIR: /app/project-files
+    volumes:
+      - uploadsdata:/app/uploads
+      - projectfiles:/app/project-files
+    expose:
+      - "4000"
+
+  client:
+    build: ./client
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "8080:80"
 
 volumes:
   pgdata:
+  uploadsdata:
+  projectfiles:

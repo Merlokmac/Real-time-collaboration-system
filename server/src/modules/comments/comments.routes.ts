@@ -1,3 +1,4 @@
+
 import { Router } from 'express';
 import { z } from 'zod';
 import { cursorQuery } from '../../lib/pagination';
@@ -9,6 +10,8 @@ import * as comments from './comments.service';
 export const commentsRouter = Router({ mergeParams: true });
 
 const content = z.string().trim().min(1, 'Nội dung không được trống').max(2000);
+const mentions = z.array(z.string().uuid()).max(50).optional();
+
 const ids = (req: { params: Record<string, unknown> }) => ({
   taskId: String(req.params.taskId),
   commentId: String(req.params.commentId),
@@ -20,15 +23,20 @@ commentsRouter.get('/', async (req, res) => {
 });
 
 commentsRouter.post('/', async (req, res) => {
-  const body = z.object({ content, clientId: z.string().min(1).max(64).optional() }).parse(req.body);
+  const body = z.object({
+    content,
+    mentions,
+    clientId: z.string().min(1).max(64).optional(),
+  }).parse(req.body);
+
   const { comment, created } = await comments.createComment(ctxOf(req), projectIdOf(req), ids(req).taskId, body);
   res.status(created ? 201 : 200).json({ comment });
 });
 
 commentsRouter.patch('/:commentId', async (req, res) => {
-  const body = z.object({ content }).parse(req.body);
+  const body = z.object({ content, mentions }).parse(req.body);
   const { taskId, commentId } = ids(req);
-  res.json({ comment: await comments.updateComment(ctxOf(req), projectIdOf(req), taskId, commentId, body.content) });
+  res.json({ comment: await comments.updateComment(ctxOf(req), projectIdOf(req), taskId, commentId, body) });
 });
 
 commentsRouter.delete('/:commentId', async (req, res) => {

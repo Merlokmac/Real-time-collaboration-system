@@ -1,3 +1,4 @@
+
 // Tên sự kiện server phát qua Socket.IO, cần thống nhất với client
 export const ServerEvents = {
   projectUpdated: 'project:updated',
@@ -31,6 +32,9 @@ export const ServerEvents = {
   checklistUpdated: 'checklist:updated',
 
   notificationCreated: 'notification:created',
+
+  fileCreated: 'file:created',
+  fileDeleted: 'file:deleted',
 
   messageCreated: 'message:created',
   activityCreated: 'activity:created',

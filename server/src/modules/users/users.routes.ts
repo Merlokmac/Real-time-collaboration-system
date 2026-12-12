@@ -1,3 +1,4 @@
+
 import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -10,10 +11,33 @@ import { listMyTasks } from '../tasks/mytasks.service';
 
 export const usersRouter = Router();
 
+const avatarUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((value) => {
+    // Đường dẫn avatar nội bộ: không nhận dấu /, .. hoặc ký tự điều khiển trong tên file
+    if (/^\/api\/uploads\/avatars\/[a-zA-Z0-9_-]+(?:-[a-zA-Z0-9_-]+)*\.(png|jpg|gif|webp)$/.test(value)) {
+      return true;
+    }
+
+    try {
+      const url = new URL(value);
+      return (
+        ['http:', 'https:'].includes(url.protocol) &&
+        !!url.hostname &&
+        !url.username &&
+        !url.password
+      );
+    } catch {
+      return false;
+    }
+  }, 'Đường dẫn ảnh không hợp lệ');
+
 const profileBody = z
   .object({
     name: z.string().trim().min(1).max(60).optional(),
-    avatarUrl: z.string().trim().url('Đường dẫn ảnh không hợp lệ').max(500).nullable().optional(),
+    avatarUrl: avatarUrl.nullable().optional(),
   })
   .refine((v) => v.name !== undefined || v.avatarUrl !== undefined, { message: 'Không có gì để cập nhật' });
 
