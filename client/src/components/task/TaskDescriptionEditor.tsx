@@ -146,12 +146,6 @@ export function TaskDescriptionEditor({
     provider.on('status', onStatus);
     provider.on('sync', onSync);
 
-    setConnected(provider.wsconnected);
-    setSynced(provider.synced);
-
-    updateText();
-    updateCollaborators();
-
     return () => {
       // Dọn tài liệu và các listener khi đóng thẻ
       text.unobserve(updateText);
@@ -160,6 +154,7 @@ export function TaskDescriptionEditor({
       provider.off('sync', onSync);
 
       provider.awareness.setLocalStateField('cursor', null);
+
 
       provider.destroy();
       doc.destroy();
