@@ -1,3 +1,4 @@
+
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { formatTask, taskInclude } from '../tasks/tasks.format';
@@ -11,13 +12,15 @@ export type BoardFilter = {
 
 export async function getBoard(projectId: string, filter: BoardFilter) {
   const now = new Date();
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const where: Prisma.TaskWhereInput = { projectId };
 
   if (filter.q) where.title = { contains: filter.q, mode: 'insensitive' };
   if (filter.assigneeId) where.assigneeId = filter.assigneeId === 'none' ? null : filter.assigneeId;
   if (filter.labelId) where.labels = { some: { labelId: filter.labelId } };
+
   if (filter.overdue) {
-    where.dueDate = { lt: now };
+    where.dueDate = { lt: today };
     where.column = { isDone: false };
   }
 
