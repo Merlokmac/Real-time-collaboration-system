@@ -1,3 +1,4 @@
+
 import { Router } from 'express';
 import { requireAuth } from './middlewares/auth';
 import { requireProjectMember } from './middlewares/projectAccess';
@@ -16,6 +17,7 @@ import { messagesRouter } from './modules/messages/messages.routes';
 import { activityRouter } from './modules/activity/activity.routes';
 import { statsRouter } from './modules/stats/stats.routes';
 import { notificationsRouter } from './modules/notifications/notifications.routes';
+import { filesRouter } from './modules/files/files.routes';
 
 export const apiRouter = Router();
 
@@ -38,6 +40,7 @@ project.use('/tasks/:taskId/checklist', checklistRouter);
 project.use('/tasks', tasksRouter);
 project.use('/labels', labelsRouter);
 project.use('/messages', messagesRouter);
+project.use('/files', filesRouter);
 project.use('/activity', activityRouter);
 project.use('/stats', statsRouter);
 project.use('/', projectDetailRouter);

@@ -1,3 +1,4 @@
+
 import 'dotenv/config';
 import { z } from 'zod';
 
@@ -10,6 +11,7 @@ const schema = z.object({
   COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   SESSION_MAX_AGE_DAYS: z.coerce.number().positive().default(7),
   UPLOAD_DIR: z.string().default('uploads'),
+  FILES_DIR: z.string().default('project-files'),
 });
 
 const parsed = schema.safeParse(process.env);

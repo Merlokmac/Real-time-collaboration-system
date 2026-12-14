@@ -1,12 +1,13 @@
+
 import { Prisma } from '@prisma/client';
 import { prisma, type Db } from '../../lib/prisma';
 import { publicUser } from '../../lib/selects';
 import { notFound } from '../../lib/errors';
-import { toPage } from '../../lib/pagination';
+import { toPage, pageCursorWhere } from '../../lib/pagination';
 import { realtime } from '../../realtime/bridge';
 import { ServerEvents } from '../../realtime/events';
 
-export type NotificationType = 'task.assigned' | 'comment.created' | 'invitation.accepted';
+export type NotificationType = 'task.assigned' | 'comment.created' | 'comment.mentioned' | 'invitation.accepted';
 
 export type NotificationDraft = {
   userId: string | null | undefined;
@@ -79,11 +80,10 @@ export async function publishNotifications(rows: NotificationRow[]) {
 
 export async function listNotifications(userId: string, opts: { cursor?: string; limit: number; unreadOnly: boolean }) {
   const rows = await prisma.notification.findMany({
-    where: { userId, ...(opts.unreadOnly ? { readAt: null } : {}) },
+    where: { userId, ...(opts.unreadOnly ? { readAt: null } : {}), ...pageCursorWhere(opts.cursor) },
     include: notificationInclude,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: opts.limit + 1,
-    ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
   });
   return { ...toPage(rows, opts.limit), unreadCount: await countUnread(userId) };
 }
