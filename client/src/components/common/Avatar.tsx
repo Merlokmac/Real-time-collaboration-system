@@ -1,8 +1,9 @@
 /*
- * Ảnh đại diện. Không có ảnh (hoặc ảnh lỗi) thì hiện chữ cái đầu trên nền màu.
+ * Ảnh đại diện. Không có ảnh (hoặc ảnh lỗi / URL không an toàn) thì hiện chữ cái đầu trên nền màu.
  * Màu nền chọn theo id người dùng nên cùng một người luôn cùng một màu.
  */
 import { useState } from 'react';
+import { validateAvatarUrl } from '../../utils/validation';
 import styles from './Avatar.module.css';
 
 interface AvatarProps {
@@ -30,14 +31,30 @@ function colorIndex(seed: string): number {
   return (Math.abs(hash) % COLOR_COUNT) + 1;
 }
 
+/**
+ * Phòng thủ lớp 2 phía client (chống URL không hợp lệ như javascript:, data:, //evil.com/...):
+ * chỉ cho phép ảnh upload nội bộ (/api/uploads/avatars/...), URL http(s),
+ * hoặc blob URL cùng origin do URL.createObjectURL tạo lúc xem trước upload.
+ */
+function getSafeAvatarSrc(src: string | null | undefined): string | null {
+  if (!src) return null;
+  const trimmed = src.trim();
+  if (!trimmed) return null;
+  if (typeof window !== 'undefined' && trimmed.startsWith(`blob:${window.location.origin}/`)) {
+    return trimmed;
+  }
+  return validateAvatarUrl(trimmed) === undefined ? trimmed : null;
+}
+
 export function Avatar({ name, id, src, size = 'md' }: AvatarProps) {
   // Nhớ đường dẫn bị lỗi (thay vì true/false) để khi đổi sang ảnh khác thì thử tải lại
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const showImage = Boolean(src) && src !== failedSrc;
+  const safeSrc = getSafeAvatarSrc(src);
+  const showImage = safeSrc !== null && safeSrc !== failedSrc;
   const className = `${styles.avatar} ${styles[size]}`;
 
   if (showImage) {
-    return <img className={className} src={src!} alt={name} onError={() => setFailedSrc(src!)} />;
+    return <img className={className} src={safeSrc} alt={name} onError={() => setFailedSrc(safeSrc)} />;
   }
 
   return (

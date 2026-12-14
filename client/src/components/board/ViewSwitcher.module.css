@@ -1,0 +1,65 @@
+.group {
+  display: inline-flex;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  min-width: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.selected {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.selected:hover {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+/* Ô radio thật nằm đè lên nhãn nhưng trong suốt: vẫn nhận focus và phím mũi tên */
+.radio {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.option:has(.radio:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.group:disabled .option {
+  cursor: not-allowed;
+  opacity: 0.6;
+}

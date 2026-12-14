@@ -11,6 +11,7 @@ import { ErrorMessage } from '../components/common/ErrorMessage';
 import { TextField } from '../components/common/TextField';
 import { AuthLayout } from '../components/layout/AuthLayout';
 import { useAuth } from '../hooks/useAuth';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { compactErrors, validateEmail, validateLoginPassword } from '../utils/validation';
 import styles from './authForm.module.css';
 
@@ -28,6 +29,7 @@ function validate(values: Values): Errors {
 }
 
 export function LoginPage() {
+  useDocumentTitle('Đăng nhập');
   const { login } = useAuth();
   const location = useLocation();
   const formRef = useRef<HTMLFormElement>(null);

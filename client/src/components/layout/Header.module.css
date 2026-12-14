@@ -87,7 +87,7 @@
 .active,
 .active:hover {
   background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .right {
@@ -151,6 +151,7 @@
 
   .desktopNav,
   .desktopLogout,
+  .desktopTheme,
   .userName {
     display: none;
   }

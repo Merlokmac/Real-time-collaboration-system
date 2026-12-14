@@ -19,23 +19,27 @@
  * Nếu lần tải mới LỖI mà đã có bảng của cùng dự án thì giữ bảng cũ và trả `filterError` (không làm `board = null`),
  * nếu không BoardPage sẽ thay cả trang bằng màn lỗi và thanh lọc biến mất, người dùng không còn cách "Xóa lọc".
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client';
 import { getBoard, type BoardFilter } from '../api/board';
 import * as columnsApi from '../api/columns';
-import { getProject } from '../api/projects';
+import * as labelsApi from '../api/labels';
+import { getProject, type UpdatedProject } from '../api/projects';
 import * as tasksApi from '../api/tasks';
-import type { Board, ColumnTaskOrder, Project, Task } from '../types';
+import type { Board, ColumnTaskOrder, Project, ProjectRole, Task } from '../types';
 import {
   addColumn,
   applyTaskOrder,
   findTask,
   moveTaskLocal,
+  patchTaskLocal,
   refreshTaskContent,
   removeColumn,
+  removeLabel,
   removeTask,
   reorderColumns,
   updateColumn,
+  upsertLabel,
   upsertTask,
 } from '../utils/boardState';
 import { filterKey, isFilterActive } from '../utils/boardFilter';
@@ -65,6 +69,11 @@ type ProjectData =
 
 export type BoardUpdater = (board: Board) => Board;
 
+/** Các trường sửa nhanh được phép gửi qua patchTaskOptimistic (không gồm `version`: hàm tự lấy bản mới nhất). */
+export type TaskPatch = Omit<tasksApi.UpdateTaskInput, 'version'>;
+/** Giá trị hiện tạm trên bảng trong lúc chờ server (title / hạn / người phụ trách). */
+export type TaskPreview = Parameters<typeof patchTaskLocal>[2];
+
 export function useBoard(projectId: string, filter: BoardFilter) {
   const [reloadKey, setReloadKey] = useState(0);
   const [projectRetryKey, setProjectRetryKey] = useState(0);
@@ -73,6 +82,11 @@ export function useBoard(projectId: string, filter: BoardFilter) {
   // Thẻ / cột đang chờ server trả lời sau khi kéo thả (hiện "Đang lưu…", tạm khóa không cho kéo tiếp)
   const [savingTaskIds, setSavingTaskIds] = useState<ReadonlySet<string>>(() => new Set());
   const [savingColumnIds, setSavingColumnIds] = useState<ReadonlySet<string>>(() => new Set());
+  // Bản sao của `savingTaskIds` để KHÓA đồng bộ: state chỉ đổi sau khi vẽ lại, còn hai lần bấm liên tiếp có thể
+  // đến trước đó. Mọi chỗ đánh dấu "đang lưu" đi qua setTaskSaving để hai bản luôn khớp nhau.
+  const savingRef = useRef<Set<string>>(new Set());
+  // Bảng mới nhất (kể cả thay đổi vừa áp chưa kịp vẽ): nơi duy nhất để lấy `version` trước khi gửi PATCH
+  const boardRef = useRef<Board | null>(null);
 
   // Effect phụ thuộc CHUỖI khóa chứ không phải object `filter` (object mới ở mỗi lần render sẽ gọi API liên tục)
   const fKey = filterKey(filter);
@@ -142,7 +156,29 @@ export function useBoard(projectId: string, filter: BoardFilter) {
 
   /** Áp một hàm thuần lên board hiện tại. Chưa tải xong hoặc đang lỗi thì bỏ qua. */
   const applyUpdate = useCallback((updater: BoardUpdater) => {
+    // Cho `boardRef` đi trước một nhịp: vòng lặp tuần tự (thao tác hàng loạt) đọc version của thẻ kế tiếp ngay sau
+    // khi thẻ trước xong, lúc React chưa kịp vẽ lại. Các hàm cập nhật đều thuần nên chạy hai lần là vô hại.
+    if (boardRef.current) boardRef.current = updater(boardRef.current);
     setData((prev) => (prev?.board ? { ...prev, board: updater(prev.board) } : prev));
+  }, []);
+
+  /**
+   * Áp bản dự án mới (kết quả PATCH /projects/:id của mình, hoặc sự kiện project:updated của người khác).
+   * Cả hai đều là bản ghi THÔ, không có `role` và `memberCount` (xem backend-issues.md mục 1), nên GỘP vào bản đang có
+   * thay vì thay thế, nếu không vai trò sẽ mất và nút "Cài đặt" biến mất. Bản cũ hơn (`updatedAt` nhỏ hơn) thì bỏ qua,
+   * để sự kiện về muộn không ghi đè kết quả mới hơn. Idempotent.
+   */
+  const applyProjectUpdate = useCallback((updated: UpdatedProject) => {
+    setProjectData((prev) => {
+      if (!prev?.project || prev.project.id !== updated.id) return prev;
+      if (Date.parse(updated.updatedAt) < Date.parse(prev.project.updatedAt)) return prev;
+      return { ...prev, project: { ...prev.project, ...updated } };
+    });
+  }, []);
+
+  /** Vai trò của MÌNH đổi (member:role_changed, ví dụ được/mất quyền chủ dự án): đổi ngay không cần tải lại. */
+  const applyProjectRole = useCallback((role: ProjectRole) => {
+    setProjectData((prev) => (prev?.project && prev.project.role !== role ? { ...prev, project: { ...prev.project, role } } : prev));
   }, []);
 
   // ---------- Thao tác: gọi API xong mới đổi state ----------
@@ -181,6 +217,42 @@ export function useBoard(projectId: string, filter: BoardFilter) {
         if (!(err instanceof ApiError && err.code === 'NOT_FOUND')) throw err;
       }
       applyUpdate((b) => removeColumn(b, columnId));
+    },
+    [projectId, applyUpdate],
+  );
+
+  // ---------- Nhãn (cấp dự án; mọi thành viên dùng được) ----------
+  // Như cột/thẻ: gọi API xong mới đổi state. Người thao tác KHÔNG nhận sự kiện label:* của chính mình (server loại
+  // trừ socket của họ) nên phải tự áp kết quả API; các hàm boardState idempotent nên nếu có nhận thêm cũng không sai.
+
+  /** Trả về nhãn mới để nơi gọi (chi tiết thẻ) tự gắn nó vào bản nháp. */
+  const createLabel = useCallback(
+    async (name: string, color: string) => {
+      const label = await labelsApi.createLabel(projectId, { name, color });
+      applyUpdate((b) => upsertLabel(b, label));
+      return label;
+    },
+    [projectId, applyUpdate],
+  );
+
+  const updateLabel = useCallback(
+    async (labelId: string, input: labelsApi.UpdateLabelInput) => {
+      const label = await labelsApi.updateLabel(projectId, labelId, input);
+      applyUpdate((b) => upsertLabel(b, label));
+      return label;
+    },
+    [projectId, applyUpdate],
+  );
+
+  const deleteLabel = useCallback(
+    async (labelId: string) => {
+      try {
+        await labelsApi.deleteLabel(projectId, labelId);
+      } catch (err) {
+        // 404: nhãn đã bị người khác xóa trước → coi như xong, bỏ khỏi bảng luôn
+        if (!(err instanceof ApiError && err.code === 'NOT_FOUND')) throw err;
+      }
+      applyUpdate((b) => removeLabel(b, labelId));
     },
     [projectId, applyUpdate],
   );
@@ -237,6 +309,22 @@ export function useBoard(projectId: string, filter: BoardFilter) {
   // ---------- Kéo thả: cập nhật tạm trước, server quyết định sau ----------
 
   const board = current?.board ?? null;
+  useEffect(() => {
+    boardRef.current = board;
+  }, [board]);
+
+  /** Bản MỚI NHẤT của thẻ trên bảng (đọc từ ref, không phải bản chụp lúc render); undefined nếu bảng không có thẻ. */
+  const getLatestTask = useCallback(
+    (taskId: string) => (boardRef.current ? findTask(boardRef.current, taskId) : undefined),
+    [],
+  );
+
+  /** Bật/tắt dấu "đang lưu" của một thẻ (khóa kéo + khóa sửa nhanh cho tới khi server trả lời). */
+  const setTaskSaving = useCallback((taskId: string, saving: boolean) => {
+    if (saving) savingRef.current.add(taskId);
+    else savingRef.current.delete(taskId);
+    setSavingTaskIds(new Set(savingRef.current));
+  }, []);
 
   /*
    * Kéo thẻ `taskId` sang cột `toColumnId`, vị trí `toIndex` (tính sau khi đã bỏ thẻ khỏi cột cũ, giống server).
@@ -270,7 +358,7 @@ export function useBoard(projectId: string, filter: BoardFilter) {
         .map((c) => ({ columnId: c.id, taskIds: c.tasks.map((t) => t.id) }));
 
       applyUpdate((b) => moveTaskLocal(b, taskId, toColumnId, toIndex));
-      setSavingTaskIds((s) => new Set(s).add(taskId));
+      setTaskSaving(taskId, true);
       try {
         const result = await tasksApi.moveTask(projectId, taskId, toColumnId, toIndex);
         // Vị trí theo server; nội dung thẻ chỉ lấy khi không cũ hơn bản đang có (trong lúc chờ có thể vừa lưu
@@ -282,14 +370,10 @@ export function useBoard(projectId: string, filter: BoardFilter) {
         applyUpdate((b) => applyTaskOrder(b, previous));
         throw err;
       } finally {
-        setSavingTaskIds((s) => {
-          const next = new Set(s);
-          next.delete(taskId);
-          return next;
-        });
+        setTaskSaving(taskId, false);
       }
     },
-    [projectId, board, applyUpdate],
+    [projectId, board, applyUpdate, setTaskSaving],
   );
 
   /*
@@ -301,33 +385,85 @@ export function useBoard(projectId: string, filter: BoardFilter) {
    *   Sau đó tải lại bảng vì thẻ có thể không còn khớp bộ lọc (ví dụ lọc "Quá hạn" rồi chuyển sang cột hoàn thành).
    *   Trả về bản thẻ mới của server để chi tiết thẻ biết cột mới dù thẻ không có trên bảng.
    * Lỗi luôn được ném ra; không bao giờ resolve mà không làm gì (chi tiết thẻ sẽ tưởng đã thành công).
+   * `options.skipReload`: không tải lại bảng ở cuối (dùng cho thao tác hàng loạt, xem useBulkActions).
    */
   const moveTaskToEnd = useCallback(
-    async (taskId: string, toColumnId: string): Promise<Task | undefined> => {
+    async (taskId: string, toColumnId: string, options?: { skipReload?: boolean }): Promise<Task | undefined> => {
       const onBoard = board ? findTask(board, taskId) : undefined;
-      if (board && !boardPartial && onBoard) {
+      // skipReload (thao tác hàng loạt) luôn đi đường trực tiếp bên dưới: `board` trong hàm này là bản chụp lúc render,
+      // sẽ cũ dần khi chạy nhiều thẻ liên tiếp, còn đường trực tiếp gửi vị trí "cuối cột" để server tự kẹp.
+      if (!options?.skipReload && board && !boardPartial && onBoard) {
         const target = board.columns.find((c) => c.id === toColumnId);
         if (!target) throw new Error('Cột đích không còn trên bảng.');
         await moveTask(taskId, toColumnId, target.tasks.filter((t) => t.id !== taskId).length);
         return undefined;
       }
       // Đánh dấu "đang lưu" như kéo thả, để không có hai lệnh move chồng nhau cho cùng một thẻ
-      setSavingTaskIds((s) => new Set(s).add(taskId));
+      setTaskSaving(taskId, true);
       try {
         const result = await tasksApi.moveTask(projectId, taskId, toColumnId, Number.MAX_SAFE_INTEGER);
         // Không truyền movedTask cho applyTaskOrder: thẻ vắng mặt trên bảng không được chèn vào
         applyUpdate((b) => refreshTaskContent(applyTaskOrder(b, result.columns), result.task));
-        reload();
+        // skipReload: thao tác hàng loạt tự gọi reload() MỘT lần ở cuối, không để N thẻ gây N lần tải lại
+        if (!options?.skipReload) reload();
         return result.task;
       } finally {
-        setSavingTaskIds((s) => {
-          const next = new Set(s);
-          next.delete(taskId);
-          return next;
-        });
+        setTaskSaving(taskId, false);
       }
     },
-    [projectId, board, boardPartial, moveTask, applyUpdate, reload],
+    [projectId, board, boardPartial, moveTask, applyUpdate, reload, setTaskSaving],
+  );
+
+  /*
+   * Sửa nhanh MỘT lần cho mọi nơi (sửa nhanh trên thẻ, kéo đổi hạn trên lịch, thao tác hàng loạt): PATCH thẻ có
+   * cập nhật tạm. Quy tắc nằm hết ở đây để các nơi gọi không tự xử lý `version` mỗi nơi một kiểu:
+   *   1. KHÓA: trong lúc chờ, thẻ nằm trong `savingTaskIds` (khóa kéo, khóa menu sửa nhanh). Gọi lần hai khi thẻ đang
+   *      lưu bị từ chối ngay, nên không bao giờ có hai lần gửi mang cùng `version` cũ (tự gây 409 cho chính mình).
+   *   2. VERSION: đọc từ `boardRef` (bảng mới nhất) ngay lúc gửi, không dùng bản chụp lúc render hay lúc chọn thẻ.
+   *      Nếu người khác vừa sửa và sự kiện realtime đã về thì ta gửi version mới; PATCH chỉ chứa trường mình đổi
+   *      nên không ghi đè trường khác của họ.
+   *   3. HOÀN TÁC: lỗi thì đưa các trường vừa hiện tạm về giá trị cũ, NHƯNG chỉ khi version của thẻ trên bảng vẫn
+   *      bằng version lúc gửi. Nếu realtime đã đưa về bản mới hơn thì bỏ qua, để không đè dữ liệu mới.
+   *   4. 409: hoàn tác như trên rồi áp bản mới nhất server gửi kèm (không ghi đè âm thầm), ném lỗi để nơi gọi báo.
+   *      404: thẻ đã bị xóa → forgetTask rồi ném lỗi.
+   * `preview` là giá trị hiện tạm (nơi gọi biết cần hiện gì, ví dụ object người phụ trách). Trả về thẻ server trả.
+   * `options.skipReload`: không tải lại bảng đang lọc sau khi lưu (xem useBulkActions).
+   */
+  const patchTaskOptimistic = useCallback(
+    async (taskId: string, changes: TaskPatch, preview: TaskPreview = {}, options?: { skipReload?: boolean }): Promise<Task> => {
+      if (savingRef.current.has(taskId)) throw new Error('Thẻ đang được lưu, thử lại sau giây lát.');
+      const before = boardRef.current ? findTask(boardRef.current, taskId) : undefined;
+      if (!before) throw new Error('Thẻ không còn trên bảng.');
+      const sentVersion = before.version;
+      // Giá trị cũ của ĐÚNG các trường sắp hiện tạm, để hoàn tác không đụng trường khác
+      const previous: TaskPreview = {};
+      for (const key of Object.keys(preview) as (keyof TaskPreview)[]) Object.assign(previous, { [key]: before[key] });
+
+      setTaskSaving(taskId, true);
+      applyUpdate((b) => patchTaskLocal(b, taskId, preview));
+      const rollback = () =>
+        applyUpdate((b) => (findTask(b, taskId)?.version === sentVersion ? patchTaskLocal(b, taskId, previous) : b));
+      try {
+        const task = await tasksApi.updateTask(projectId, taskId, { version: sentVersion, ...changes });
+        applyUpdate((b) => refreshTaskContent(b, task));
+        // Bảng đang lọc: thẻ vừa sửa có thể không còn khớp bộ lọc, để server quyết định.
+        // skipReload: thao tác hàng loạt tự tải lại MỘT lần ở cuối thay vì sau từng thẻ.
+        if (boardPartial && !options?.skipReload) reload();
+        return task;
+      } catch (err) {
+        rollback();
+        if (err instanceof ApiError && err.code === 'VERSION_CONFLICT') {
+          const current = (err.details as { current?: Task } | null | undefined)?.current;
+          if (current) applyUpdate((b) => refreshTaskContent(b, current));
+        } else if (err instanceof ApiError && err.code === 'NOT_FOUND') {
+          applyUpdate((b) => removeTask(b, taskId));
+        }
+        throw err;
+      } finally {
+        setTaskSaving(taskId, false);
+      }
+    },
+    [projectId, boardPartial, applyUpdate, reload, setTaskSaving],
   );
 
   /** Sắp xếp lại cột: cùng cách làm với moveTask, server trả `columnIds` là thứ tự chuẩn. */
@@ -375,10 +511,15 @@ export function useBoard(projectId: string, filter: BoardFilter) {
     reload,
     retry,
     applyUpdate,
+    applyProjectUpdate,
+    applyProjectRole,
     createColumn,
     renameColumn,
     setColumnDone,
     deleteColumn,
+    createLabel,
+    updateLabel,
+    deleteLabel,
     createTask,
     updateTask,
     deleteTask,
@@ -386,6 +527,8 @@ export function useBoard(projectId: string, filter: BoardFilter) {
     forgetTask,
     moveTask,
     moveTaskToEnd,
+    patchTaskOptimistic,
+    getLatestTask,
     moveColumn,
     savingTaskIds,
     savingColumnIds,

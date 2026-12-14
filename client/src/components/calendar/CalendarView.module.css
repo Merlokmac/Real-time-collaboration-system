@@ -1,0 +1,297 @@
+.wrap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  overflow: auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.monthTitle {
+  min-width: 11ch;
+  margin: 0;
+  font-size: var(--font-size-lg);
+  text-align: center;
+}
+
+.navButton,
+.todayButton {
+  min-height: 36px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.navButton {
+  width: 36px;
+  font-size: var(--font-size-lg);
+}
+
+.todayButton {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+}
+
+.navButton:hover,
+.todayButton:hover {
+  background: var(--color-hover);
+}
+
+.filterNote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.layout {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.gridWrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding-bottom: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  text-align: center;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+  /* Kéo thả không được bôi đen số ngày */
+  user-select: none;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 96px;
+  padding: var(--space-1);
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.cellOutside {
+  background: var(--color-surface-muted);
+}
+
+.cellOutside .dayNumber {
+  color: var(--color-text-subtle);
+}
+
+.cellToday {
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+
+.cellOver {
+  background: var(--color-primary-faint);
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+
+.dayNumber {
+  align-self: flex-end;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.cellToday .dayNumber {
+  color: var(--color-primary-text);
+  font-weight: 800;
+}
+
+.cellTasks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chip {
+  overflow: hidden;
+  padding: 2px var(--space-2);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: grab;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.chipOverdue {
+  border-left-color: var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+}
+
+.chipDragging {
+  opacity: 0.35;
+}
+
+.chipSaving {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.chipOverlay {
+  box-shadow: var(--shadow-lg);
+  cursor: grabbing;
+}
+
+.more {
+  padding: 0 var(--space-1);
+  color: var(--color-primary-text);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-align: left;
+}
+
+.more:hover {
+  text-decoration: underline;
+}
+
+.noDue {
+  flex: none;
+  width: 220px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.noDueTitle {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-sm);
+}
+
+.noDueHint {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.noDueList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.empty {
+  padding: var(--space-6) 0;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* ---------- Danh sách theo ngày (điện thoại) ---------- */
+.agenda,
+.agendaList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agendaDay {
+  margin-bottom: var(--space-3);
+}
+
+.agendaHeading {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-sm);
+}
+
+.agendaToday {
+  color: var(--color-primary-text);
+}
+
+.agendaList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.agendaTask {
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  text-align: left;
+}
+
+.agendaTask.chipOverdue {
+  border-left: 3px solid var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+}
+
+/* Máy tính bảng: khung "Chưa có hạn" xuống dưới lịch cho lịch đủ rộng */
+@media (max-width: 1024px) {
+  .layout {
+    flex-direction: column;
+  }
+
+  .noDue {
+    width: 100%;
+  }
+
+  .noDueList {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .noDueList > * {
+    max-width: 200px;
+  }
+}
+
+@media (max-width: 640px) {
+  .monthTitle {
+    flex: 1;
+    font-size: var(--font-size-md);
+  }
+
+  .wrap {
+    padding: 0 var(--space-3) var(--space-3);
+  }
+
+  .noDue {
+    margin-top: var(--space-3);
+  }
+}

@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import styles from './placeholder.module.css';
 
 export function NotFoundPage() {
+  useDocumentTitle('Không tìm thấy trang');
   return (
     <main className={styles.page}>
       <div className={styles.card}>

@@ -12,6 +12,7 @@
  */
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { registerOverlay } from '../../utils/overlayState';
 import styles from './Modal.module.css';
 
 interface ModalProps {
@@ -58,8 +59,11 @@ export function Modal({ title, onClose, children, footer, size = 'md' }: ModalPr
     (firstField ?? dialog)?.focus();
 
     openModals.push(token);
+    // Báo cho phím tắt toàn trang (useHotkey) biết đang có hộp thoại mở
+    const unregisterOverlay = registerOverlay();
     document.body.style.overflow = 'hidden';
     return () => {
+      unregisterOverlay();
       openModals.splice(openModals.indexOf(token), 1);
       if (openModals.length === 0) document.body.style.overflow = '';
       returnFocusTo?.focus?.();

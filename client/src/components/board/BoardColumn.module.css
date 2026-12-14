@@ -32,7 +32,7 @@
 }
 
 .handle:hover {
-  background: rgb(15 23 42 / 0.06);
+  background: var(--color-hover);
   color: var(--color-text);
 }
 
@@ -61,7 +61,8 @@
 
 .title {
   /* Đủ chỗ cho tên cột; thiếu chỗ thì nhãn "Hoàn thành" xuống dòng thay vì ép tên thành "Hoà…" */
-  min-width: 50%;
+  /* 40% (không phải 50%) vì header còn thêm nút thu gọn « nên chật hơn */
+  min-width: 40%;
   flex: 1;
   font-size: var(--font-size-sm);
   font-weight: 700;
@@ -80,14 +81,14 @@
 }
 
 .titleButton:hover {
-  background: rgb(15 23 42 / 0.06);
+  background: var(--color-hover);
 }
 
 .count {
   min-width: 22px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-full);
-  background: rgb(15 23 42 / 0.08);
+  background: var(--color-hover-strong);
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   font-weight: 600;
@@ -169,4 +170,79 @@
 
 .footer {
   padding: var(--space-2);
+}
+
+/* ---------- Thu gọn cột ---------- */
+
+.collapseButton {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+}
+
+.collapseButton:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* Dải dọc hẹp: tay nắm ở trên, phần còn lại là một nút lớn bấm để mở rộng */
+.collapsed {
+  align-items: stretch;
+  width: 48px;
+  min-height: 220px;
+  padding-top: var(--space-2);
+  overflow: hidden;
+}
+
+.collapsed .handle {
+  align-self: center;
+  margin: 0;
+}
+
+.expand {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 120px;
+  padding: var(--space-2) 0 var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.expand:hover {
+  background: var(--color-hover);
+}
+
+/* Tên cột viết dọc, dài quá thì cắt bằng dấu … */
+.collapsedName {
+  max-height: 260px;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Gợi ý lúc đang kéo thẻ ngang qua: cột thu gọn không nhận thả */
+.dropHint {
+  max-height: 140px;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  color: var(--color-warning);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .collapsed {
+    width: 56px;
+  }
 }

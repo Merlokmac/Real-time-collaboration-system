@@ -170,6 +170,12 @@
     align-self: flex-start;
   }
 
+  /* Bộ chuyển chế độ xem lên đầu, cùng hàng với nút "Lọc" trông gọn hơn khi bảng cuộn dọc */
+  .trailing {
+    order: -1;
+    margin-left: 0;
+  }
+
   /* Thu gọn: các ô lọc ẩn cho tới khi bấm "Lọc" */
   .fields {
     display: none;
@@ -185,4 +191,10 @@
     flex: none;
     max-width: none;
   }
+}
+
+/* Bộ chuyển chế độ xem nằm sát mép phải của hàng lọc */
+.trailing {
+  flex: none;
+  margin-left: auto;
 }

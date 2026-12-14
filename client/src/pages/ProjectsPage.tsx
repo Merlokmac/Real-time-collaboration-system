@@ -8,9 +8,12 @@
  *   - "Đang tải" không lưu thành state riêng mà suy ra: kết quả đang có thuộc về request nào (`result.key`)
  *     khác với request hiện tại (`requestKey`) nghĩa là đang chờ. Trong lúc chờ vẫn giữ danh sách cũ (làm mờ)
  *     để trang không bị nhảy mỗi lần gõ.
+ *
+ * Ghim dự án (usePinnedProjects): danh sách trả về được chia hai nhóm "Đã ghim" và "Tất cả" ngay ở client, giữ nguyên thứ tự
+ * server trả trong mỗi nhóm (ổn định). Vì chia sau khi tìm kiếm, dự án đã ghim vẫn xếp trước trong kết quả tìm.
  */
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getErrorMessage } from '../api/client';
 import { listProjects } from '../api/projects';
 import { Button } from '../components/common/Button';
@@ -20,14 +23,33 @@ import { TextField } from '../components/common/TextField';
 import { InvitationsPanel } from '../components/invitations/InvitationsPanel';
 import { PageContainer } from '../components/layout/AppLayout';
 import { CreateProjectModal } from '../components/project/CreateProjectModal';
+import { DueReminderBanner } from '../components/project/DueReminderBanner';
 import { ProjectCard } from '../components/project/ProjectCard';
+import { useAuth } from '../hooks/useAuth';
 import { useDebounce } from '../hooks/useDebounce';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePinnedProjects } from '../hooks/usePinnedProjects';
 import type { ProjectSummary } from '../types';
 import styles from './ProjectsPage.module.css';
 
 type Result = { key: string; items: ProjectSummary[]; error?: undefined } | { key: string; items?: undefined; error: string };
 
 export function ProjectsPage() {
+  useDocumentTitle('Dự án của tôi');
+  const { user } = useAuth();
+  const { pinnedIds, togglePin, pruneMissing } = usePinnedProjects(user?.id ?? '');
+  // Ghim/bỏ ghim làm thẻ chuyển sang nhóm khác nên React dựng lại nút và mất focus. Nhớ dự án vừa bấm để trả focus lại
+  // (người dùng bàn phím không bị đẩy về đầu trang).
+  const pinFocusId = useRef<string | null>(null);
+  function handleTogglePin(projectId: string) {
+    pinFocusId.current = projectId;
+    togglePin(projectId);
+  }
+  useEffect(() => {
+    if (!pinFocusId.current) return;
+    document.querySelector<HTMLButtonElement>(`[data-pin-for="${pinFocusId.current}"]`)?.focus();
+    pinFocusId.current = null;
+  }, [pinnedIds]);
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query.trim(), 300);
@@ -36,6 +58,21 @@ export function ProjectsPage() {
   // Giữ danh sách thành công gần nhất để hiển thị trong lúc tải lần tiếp theo
   const [lastItems, setLastItems] = useState<ProjectSummary[] | null>(null);
   const [creating, setCreating] = useState(false);
+  // Bảng lệnh Ctrl+K đi tới /projects?new=1 để mở hộp tạo dự án: mở hộp rồi xóa query khỏi URL (tải lại trang không mở lại)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const wantsCreate = searchParams.get('new') === '1';
+  if (wantsCreate && !creating) setCreating(true);
+  useEffect(() => {
+    if (!wantsCreate) return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('new');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [wantsCreate, setSearchParams]);
 
   const requestKey = `${debouncedQuery}#${reloadKey}`;
 
@@ -45,13 +82,15 @@ export function ProjectsPage() {
       .then((items) => {
         setResult({ key: requestKey, items });
         setLastItems(items);
+        // Chỉ dọn ghim khi đang xem danh sách đầy đủ; đang tìm kiếm thì danh sách đã bị lọc, dọn sẽ xóa nhầm
+        if (debouncedQuery === '') pruneMissing(items.map((p) => p.id));
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         setResult({ key: requestKey, error: getErrorMessage(err) });
       });
     return () => controller.abort();
-  }, [debouncedQuery, requestKey]);
+  }, [debouncedQuery, requestKey, pruneMissing]);
 
   const loading = result?.key !== requestKey;
   const error = !loading ? result?.error : undefined;
@@ -97,20 +136,45 @@ export function ProjectsPage() {
         </div>
       );
     }
-    return (
-      <ul className={`${styles.grid} ${loading ? styles.stale : ''}`} aria-busy={loading}>
-        {items.map((project) => (
+    const pinnedItems = items.filter((p) => pinnedIds.includes(p.id));
+    const otherItems = items.filter((p) => !pinnedIds.includes(p.id));
+    const renderGrid = (list: ProjectSummary[], labelledBy?: string) => (
+      <ul className={`${styles.grid} ${loading ? styles.stale : ''}`} aria-busy={loading} aria-labelledby={labelledBy}>
+        {list.map((project) => (
           <li key={project.id}>
-            <ProjectCard project={project} />
+            <ProjectCard project={project} pinned={pinnedIds.includes(project.id)} onTogglePin={handleTogglePin} />
           </li>
         ))}
       </ul>
+    );
+
+    // Chưa ghim gì: hiện một lưới như cũ, không thêm tiêu đề nhóm
+    if (pinnedItems.length === 0) return renderGrid(items);
+    return (
+      <>
+        <section className={styles.group}>
+          <h2 id="pinned-heading" className={styles.groupTitle}>
+            Đã ghim
+            <span className={styles.groupNote}>Chỉ lưu trên trình duyệt này</span>
+          </h2>
+          {renderGrid(pinnedItems, 'pinned-heading')}
+        </section>
+        {otherItems.length > 0 && (
+          <section className={styles.group}>
+            <h2 id="others-heading" className={styles.groupTitle}>
+              Tất cả
+            </h2>
+            {renderGrid(otherItems, 'others-heading')}
+          </section>
+        )}
+      </>
     );
   }
 
   return (
     <PageContainer>
       <div className={styles.page}>
+        <DueReminderBanner />
         <div className={styles.titleRow}>
           <h1>Dự án của tôi</h1>
           <Button onClick={() => setCreating(true)}>+ Tạo dự án</Button>
@@ -143,7 +207,8 @@ export function ProjectsPage() {
       {creating && (
         <CreateProjectModal
           onClose={() => setCreating(false)}
-          onCreated={(project) => navigate(`/projects/${project.id}`)}
+          // notice (nếu có): dự án đã tạo nhưng dựng mẫu lỗi giữa chừng; BoardPage đọc từ location.state rồi xóa
+          onCreated={(project, notice) => navigate(`/projects/${project.id}`, notice ? { state: { notice } } : undefined)}
         />
       )}
     </PageContainer>

@@ -1,0 +1,65 @@
+/* Cùng kiểu với thông báo lỗi kéo thả của BoardPage, nhưng nằm cao hơn một chút để hai thông báo không đè nhau */
+.toast {
+  position: fixed;
+  bottom: calc(var(--space-4) + 64px);
+  left: 50%;
+  z-index: 50;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: max-content;
+  max-width: min(520px, calc(100vw - 2 * var(--space-3)));
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  transform: translateX(-50%);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-soft);
+  border: 1px solid var(--color-warning);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-warning-text);
+  font-size: var(--font-size-sm);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.value {
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.action {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  font-weight: 600;
+}
+
+.action:hover {
+  background: var(--color-hover-strong);
+}
+
+.close {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.close:hover {
+  background: var(--color-hover-strong);
+}

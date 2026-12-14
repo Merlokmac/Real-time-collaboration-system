@@ -9,12 +9,15 @@
  *
  * Trạng thái quá hạn lấy từ `task.isOverdue` server tính (đã loại trừ thẻ ở cột hoàn thành), client không tự đoán.
  */
-import type { CSSProperties, KeyboardEvent, Ref } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type Ref, type SyntheticEvent } from 'react';
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core';
-import type { Task } from '../../types';
+import type { QuickEdit } from '../../hooks/useQuickEdit';
+import type { ProjectMember, Task } from '../../types';
 import { textColorOn } from '../../utils/color';
-import { formatDate } from '../../utils/format';
+import { formatDueDay } from '../../utils/dates';
 import { Avatar } from '../common/Avatar';
+import { isQuickEditTarget } from '../../utils/quickEditTarget';
+import { TaskQuickEditor, TaskQuickMenu, type QuickEditMode } from './TaskQuickEdit';
 import styles from './TaskCard.module.css';
 
 interface TaskCardProps {
@@ -31,9 +34,47 @@ interface TaskCardProps {
   overlay?: boolean;
   /** Đã thả, đang chờ server xác nhận vị trí */
   saving?: boolean;
+  /** Sửa nhanh (nút "⋯"). Không truyền thì thẻ không có nút này (ví dụ bản nổi trong DragOverlay) */
+  onQuickEdit?: (task: Task, edit: QuickEdit) => void;
+  /** Thành viên dự án cho mục "Giao cho"; null = đang tải */
+  members?: ProjectMember[] | null;
 }
 
-export function TaskCard({ task, onOpen, ref, style, attributes, listeners, placeholder, overlay, saving }: TaskCardProps) {
+/**
+ * Bọc các sự kiện kéo thả của dnd-kit để chúng bỏ qua sự kiện đến từ vùng sửa nhanh (nút "⋯", menu, ô nhập).
+ * Nếu không, bấm vào ô nhập sẽ bắt đầu kéo thẻ, và Space trong ô nhập sẽ nhấc thẻ lên.
+ */
+function ignoreQuickEdit(listeners: DraggableSyntheticListeners): DraggableSyntheticListeners {
+  if (!listeners) return listeners;
+  return Object.fromEntries(
+    Object.entries(listeners).map(([name, handler]) => [
+      name,
+      (e: SyntheticEvent) => {
+        if (!isQuickEditTarget(e.target)) handler(e);
+      },
+    ]),
+  );
+}
+
+export function TaskCard({ task, onOpen, ref, style, attributes, listeners: rawListeners, placeholder, overlay, saving, onQuickEdit, members = null }: TaskCardProps) {
+  const listeners = ignoreQuickEdit(rawListeners);
+  // Mục sửa nhanh đang mở (null = không mở)
+  const [editing, setEditing] = useState<QuickEditMode | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const hasQuickMenu = onQuickEdit !== undefined && !overlay;
+
+  function closeEditor() {
+    setEditing(null);
+    // Trả focus về chính thẻ để người dùng bàn phím không bị rơi ra đầu trang. Không trả về nút "⋯": sau khi lưu
+    // nó bị khóa (disabled) cho tới khi server trả lời, nút khóa thì không nhận focus được.
+    menuRef.current?.closest<HTMLElement>('[role="button"]')?.focus();
+  }
+
+  function handleClick(e: MouseEvent<HTMLDivElement>) {
+    // Bấm trong vùng sửa nhanh (kể cả menu render qua portal) không được mở chi tiết thẻ
+    if (!isQuickEditTarget(e.target)) onOpen?.(task);
+  }
+
   function handleKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     // Space được KeyboardSensor dùng để nhấc thẻ; gọi trước để nó xử lý phím của mình
     listeners?.onKeyDown?.(e);
@@ -51,6 +92,7 @@ export function TaskCard({ task, onOpen, ref, style, attributes, listeners, plac
     placeholder ? styles.placeholder : '',
     overlay ? styles.overlay : '',
     saving ? styles.saving : '',
+    hasQuickMenu ? styles.hasQuickMenu : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -68,7 +110,7 @@ export function TaskCard({ task, onOpen, ref, style, attributes, listeners, plac
       tabIndex={overlay ? -1 : 0}
       className={className}
       aria-busy={saving || undefined}
-      onClick={() => onOpen?.(task)}
+      onClick={handleClick}
       onKeyDown={handleKeyDown}
     >
       {task.labels.length > 0 && (
@@ -85,7 +127,26 @@ export function TaskCard({ task, onOpen, ref, style, attributes, listeners, plac
         </ul>
       )}
 
+      {hasQuickMenu && (
+        <div ref={menuRef} className={styles.quickMenu} data-quick-edit>
+          <TaskQuickMenu task={task} disabled={saving === true} onPick={setEditing} onOpen={() => onOpen?.(task)} />
+        </div>
+      )}
+
       <p className={styles.title}>{task.title}</p>
+
+      {hasQuickMenu && editing && (
+        <TaskQuickEditor
+          mode={editing}
+          task={task}
+          members={members}
+          onSubmit={(edit) => {
+            onQuickEdit(task, edit);
+            closeEditor();
+          }}
+          onCancel={closeEditor}
+        />
+      )}
 
       {saving && (
         <span className={styles.savingText} role="status">
@@ -103,7 +164,7 @@ export function TaskCard({ task, onOpen, ref, style, attributes, listeners, plac
               title={task.isOverdue ? 'Đã quá hạn' : 'Hạn hoàn thành'}
             >
               <ClockIcon />
-              <time dateTime={task.dueDate}>{formatDate(task.dueDate)}</time>
+              <time dateTime={task.dueDate}>{formatDueDay(task.dueDate)}</time>
               {task.isOverdue && <span className={styles.overdueText}>Quá hạn</span>}
             </span>
           ) : (

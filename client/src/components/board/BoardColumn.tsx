@@ -9,12 +9,18 @@
  *     để bấm tên cột (đổi tên), menu, ô thêm thẻ vẫn dùng bình thường.
  *   - Cột cũng là vùng thả cho thẻ: thả thẻ vào cột trống (hoặc khoảng trống dưới thẻ cuối) là đưa xuống cuối cột.
  *   - Danh sách thẻ là một SortableContext riêng (xếp dọc).
+ *
+ * Thu gọn: cột thu thành dải dọc hẹp (tên viết dọc + số thẻ), bấm cả dải để mở lại. Cột thu gọn vẫn kéo đổi vị trí
+ * được bằng tay nắm ⠿, nhưng KHÔNG nhận thả thẻ: nó không dựng danh sách thẻ nên không có vị trí (toIndex) để thả vào.
+ * Muốn đưa thẻ vào đó thì mở rộng cột trước, hoặc dùng ô "Chuyển sang cột…" trong chi tiết thẻ.
+ * Board loại cột thu gọn khỏi các vùng thả của thẻ (xem collisionDetection ở Board.tsx).
  */
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { ApiError, getErrorMessage, getFieldErrors } from '../../api/client';
-import type { BoardColumn as BoardColumnData, Task } from '../../types';
+import type { QuickEdit } from '../../hooks/useQuickEdit';
+import type { BoardColumn as BoardColumnData, ProjectMember, Task } from '../../types';
 import { LIMITS, validateColumnName } from '../../utils/validation';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { DropdownMenu } from '../common/DropdownMenu';
@@ -28,6 +34,10 @@ export interface ColumnActions {
   onDelete: (columnId: string) => Promise<void>;
   onCreateTask: (columnId: string, title: string) => Promise<unknown>;
   onOpenTask: (task: Task) => void;
+  /** Sửa nhanh ngay trên thẻ (đổi tên, hạn, người phụ trách) */
+  onQuickEdit: (task: Task, edit: QuickEdit) => void;
+  /** Thành viên dự án cho mục "Giao cho" của sửa nhanh; null = đang tải */
+  members: ProjectMember[] | null;
 }
 
 interface BoardColumnProps extends ColumnActions {
@@ -38,6 +48,10 @@ interface BoardColumnProps extends ColumnActions {
   saving: boolean;
   /** Bảng đang lọc: không cho kéo thẻ (kéo cột vẫn được) */
   taskDragDisabled?: boolean;
+  collapsed: boolean;
+  onToggleCollapse: (columnId: string) => void;
+  /** Đang có một THẺ được kéo: cột thu gọn hiện gợi ý "Mở rộng để thả" */
+  taskDragging: boolean;
 }
 
 function describeDeleteError(err: unknown): string {
@@ -52,11 +66,16 @@ export function BoardColumn({
   savingTaskIds,
   saving,
   taskDragDisabled = false,
+  collapsed,
+  onToggleCollapse,
+  taskDragging,
   onRename,
   onSetDone,
   onDelete,
   onCreateTask,
   onOpenTask,
+  onQuickEdit,
+  members,
 }: BoardColumnProps) {
   const [renaming, setRenaming] = useState(false);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -79,6 +98,54 @@ export function BoardColumn({
 
   const taskCount = column.tasks.length;
 
+  const dragHandle = (
+    <button
+      type="button"
+      ref={setActivatorNodeRef}
+      className={styles.handle}
+      {...attributes}
+      {...listeners}
+      aria-label={`Kéo để sắp xếp cột ${column.name}`}
+      title="Kéo để đổi vị trí cột"
+    >
+      ⠿
+    </button>
+  );
+
+  if (collapsed) {
+    return (
+      <section
+        ref={setNodeRef}
+        style={{ transform: CSS.Translate.toString(transform), transition }}
+        className={`${styles.column} ${styles.collapsed} ${column.isDone ? styles.done : ''} ${isDragging ? styles.placeholder : ''}`}
+        aria-label={`Cột ${column.name} (đã thu gọn)`}
+      >
+        {dragHandle}
+        <button
+          type="button"
+          className={styles.expand}
+          onClick={() => onToggleCollapse(column.id)}
+          aria-expanded={false}
+          aria-label={`Mở rộng cột ${column.name}, ${taskCount} thẻ`}
+          title="Mở rộng cột"
+        >
+          <span aria-hidden="true">»</span>
+          <span className={styles.count} aria-hidden="true">
+            {taskCount}
+          </span>
+          <span className={styles.collapsedName} aria-hidden="true">
+            {column.name}
+          </span>
+          {taskDragging && (
+            <span className={styles.dropHint} aria-hidden="true">
+              Mở rộng để thả
+            </span>
+          )}
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section
       ref={setNodeRef}
@@ -88,19 +155,7 @@ export function BoardColumn({
       aria-busy={saving || undefined}
     >
       <header className={styles.header}>
-        {!renaming && (
-          <button
-            type="button"
-            ref={setActivatorNodeRef}
-            className={styles.handle}
-            {...attributes}
-            {...listeners}
-            aria-label={`Kéo để sắp xếp cột ${column.name}`}
-            title="Kéo để đổi vị trí cột"
-          >
-            ⠿
-          </button>
-        )}
+        {!renaming && dragHandle}
         {renaming ? (
           <RenameInput
             initialName={column.name}
@@ -131,6 +186,16 @@ export function BoardColumn({
                 ✓ Hoàn thành
               </span>
             )}
+            <button
+              type="button"
+              className={styles.collapseButton}
+              onClick={() => onToggleCollapse(column.id)}
+              aria-expanded={true}
+              aria-label={`Thu gọn cột ${column.name}`}
+              title="Thu gọn cột"
+            >
+              <span aria-hidden="true">«</span>
+            </button>
             <DropdownMenu
               className={styles.menu}
               trigger="⋯"
@@ -164,6 +229,8 @@ export function BoardColumn({
                   onOpen={onOpenTask}
                   saving={savingTaskIds.has(task.id)}
                   dragDisabled={taskDragDisabled}
+                  onQuickEdit={onQuickEdit}
+                  members={members}
                 />
               </li>
             ))}

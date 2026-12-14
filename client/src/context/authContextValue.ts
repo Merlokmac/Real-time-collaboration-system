@@ -12,6 +12,8 @@ export interface AuthContextValue {
   register: (input: RegisterInput) => Promise<User>;
   logout: () => Promise<void>;
   updateMe: (input: UpdateMeInput) => Promise<User>;
+  uploadAvatar: (file: File) => Promise<User>;
+  deleteAvatar: () => Promise<User>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

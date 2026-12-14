@@ -3,12 +3,13 @@
   flex-direction: column;
   gap: var(--space-5);
   max-width: 560px;
+  padding-bottom: var(--space-8);
 }
 
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-5);
   padding: var(--space-6);
   background: var(--color-surface);
   border: 1px solid var(--color-border);

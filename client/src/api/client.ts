@@ -76,8 +76,10 @@ function isApiErrorBody(value: unknown): value is ApiErrorBody {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
+  const isFormData = body instanceof FormData;
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // FormData phải để trình duyệt tự gắn Content-Type kèm boundary; chỉ gắn JSON cho payload thường
+  if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json';
   if (socketId) headers['x-socket-id'] = socketId;
 
   let res: Response;
@@ -86,7 +88,7 @@ async function request<T>(method: string, path: string, body?: unknown, options:
       method,
       headers,
       credentials: 'include',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
       signal: options.signal,
     });
   } catch (err) {
@@ -124,6 +126,8 @@ async function request<T>(method: string, path: string, body?: unknown, options:
 
 function defaultMessage(status: number) {
   if (status >= 500) return 'Máy chủ đang gặp sự cố, vui lòng thử lại sau.';
+  if (status === 413) return 'Tệp hoặc dữ liệu gửi lên quá lớn.';
+  if (status === 429) return 'Bạn thao tác quá nhiều lần, vui lòng thử lại sau.';
   if (status === 404) return 'Không tìm thấy dữ liệu.';
   return 'Đã có lỗi xảy ra, vui lòng thử lại.';
 }

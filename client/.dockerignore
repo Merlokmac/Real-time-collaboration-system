@@ -1,0 +1,9 @@
+# Không gửi các thư mục nặng hoặc file nội bộ vào Docker build context (tăng tốc build & bảo mật)
+node_modules
+dist
+.git
+.gitignore
+CLAUDE.md
+docs
+*.log
+.env*

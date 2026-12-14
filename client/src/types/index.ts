@@ -104,6 +104,12 @@ export interface Board {
   filtered: boolean;
 }
 
+/** Một dòng của GET /users/me/tasks: thẻ kèm dự án và cột chứa nó */
+export interface MyTask extends Task {
+  project: { id: string; name: string };
+  column: { id: string; name: string; isDone: boolean };
+}
+
 /** Thứ tự thẻ trong từng cột, trả về sau khi kéo thẻ */
 export interface ColumnTaskOrder {
   columnId: string;
@@ -135,6 +141,114 @@ export interface Comment {
   createdAt: IsoDateString;
 }
 
+// ---------- Checklist (việc con trong thẻ) ----------
+
+/** Một mục trong danh sách việc cần làm của thẻ (server/prisma/schema.prisma `ChecklistItem`) */
+export interface ChecklistItem {
+  id: string;
+  taskId: string;
+  content: string;
+  isDone: boolean;
+  position: number;
+  createdAt: IsoDateString;
+  updatedAt: IsoDateString;
+}
+
+/** Phản hồi chung của API checklist (`GET`, `POST`, `PATCH`, `move`, `DELETE`) */
+export interface ChecklistSummary {
+  items: ChecklistItem[];
+  total: number;
+  done: number;
+}
+
+
+// ---------- Lịch sử hoạt động ----------
+
+/** Loại đối tượng của một dòng lịch sử (activity.service.ts `ActivityInput.entityType`) */
+export type ActivityEntityType = 'project' | 'member' | 'invitation' | 'column' | 'task' | 'label' | 'comment';
+
+/**
+ * Một dòng lịch sử hoạt động của dự án (GET /projects/:id/activity và sự kiện `activity:created`).
+ * Bình luận và checklist ghi với entityType `task` (entityId = id thẻ) nên lọc theo thẻ lấy được cả hai.
+ */
+export interface ActivityLog {
+  id: string;
+  projectId: string;
+  actorId: string;
+  actor: User;
+  /** Ví dụ "task.moved"; giữ `string` để không vỡ khi backend thêm action mới */
+  action: string;
+  entityType: ActivityEntityType;
+  entityId: string;
+  /** Dữ liệu kèm theo, tùy action (xem utils/formatActivity.ts); có thể null */
+  meta: Record<string, unknown> | null;
+  createdAt: IsoDateString;
+}
+
+// ---------- Thông báo ----------
+
+/**
+ * Các loại thông báo backend hiện sinh ra (notifications.service.ts `NotificationType`).
+ * `comment.mentioned` CHƯA có ở server: client làm sẵn phần hiển thị để khi backend thêm (backend-issues.md mục 21)
+ * thì chuông thông báo hiện đúng, không cần sửa thêm.
+ */
+export type NotificationType = 'task.assigned' | 'comment.created' | 'comment.mentioned' | 'invitation.accepted';
+
+/**
+ * Một thông báo của người đăng nhập (GET /notifications và sự kiện `notification:created`).
+ * `readAt = null` là chưa đọc; giữ `type` chấp nhận thêm `string` để fallback an toàn khi backend mở rộng.
+ */
+export interface NotificationItem {
+  id: string;
+  userId: string;
+  actorId: string;
+  type: NotificationType | (string & {});
+  projectId: string;
+  taskId: string | null;
+  meta: Record<string, unknown> | null;
+  readAt: IsoDateString | null;
+  createdAt: IsoDateString;
+  actor: User;
+  project: { id: string; name: string };
+  task: { id: string; title: string } | null;
+}
+
+/** Trang thông báo trả về từ GET /notifications (kèm tổng số chưa đọc hiện tại của tài khoản) */
+export interface NotificationPage extends Paginated<NotificationItem> {
+  unreadCount: number;
+}
+
+// ---------- Thống kê dự án ----------
+
+export interface ProjectStatsColumn {
+  columnId: string;
+  name: string;
+  isDone: boolean;
+  count: number;
+}
+
+export interface ProjectStatsAssignee {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  total: number;
+  done: number;
+  overdue: number;
+}
+
+/** Số liệu thống kê toàn dự án (GET /projects/:projectId/stats) */
+export interface ProjectStats {
+  total: number;
+  done: number;
+  overdue: number;
+  /** Số thẻ chưa xong có hạn từ hiện tại đến 7 ngày tới */
+  dueSoon: number;
+  unassigned: number;
+  /** 0..100 (server đã làm tròn) */
+  completionRate: number;
+  byColumn: ProjectStatsColumn[];
+  byAssignee: ProjectStatsAssignee[];
+}
 
 /** Danh sách phân trang cursor: mới nhất trước, nextCursor = null là hết */
 export interface Paginated<T> {
@@ -150,6 +264,12 @@ export type ApiErrorCode =
   | 'BAD_JSON'
   | 'UNAUTHORIZED'
   | 'INVALID_CREDENTIALS'
+  | 'WRONG_PASSWORD'
+  | 'SAME_PASSWORD'
+  | 'TOO_MANY_REQUESTS'
+  | 'INVALID_IMAGE'
+  | 'FILE_TOO_LARGE'
+  | 'PAYLOAD_TOO_LARGE'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
   | 'EMAIL_TAKEN'
