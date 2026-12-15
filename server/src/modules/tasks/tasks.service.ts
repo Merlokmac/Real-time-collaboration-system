@@ -83,7 +83,14 @@ export async function createTask(ctx: Ctx, projectId: string, input: CreateTaskI
       meta: { title: created.title, columnName: column.name },
     });
     const notifications = await createNotifications(tx, [
-      { userId: created.assigneeId, actorId: ctx.userId, type: 'task.assigned', projectId, taskId: created.id },
+      {
+        userId: created.assigneeId,
+        actorId: ctx.userId,
+        type: 'task.assigned',
+        projectId,
+        taskId: created.id,
+        meta: { taskTitle: created.title },
+      },
     ]);
     return { task: formatTask(created), log, notifications };
   });
@@ -137,7 +144,16 @@ export async function updateTask(ctx: Ctx, projectId: string, taskId: string, in
     const notifications = await createNotifications(
       tx,
       after.assigneeId !== before.assigneeId
-        ? [{ userId: after.assigneeId, actorId: ctx.userId, type: 'task.assigned', projectId, taskId }]
+        ? [
+            {
+              userId: after.assigneeId,
+              actorId: ctx.userId,
+              type: 'task.assigned',
+              projectId,
+              taskId,
+              meta: { taskTitle: after.title },
+            },
+          ]
         : [],
     );
     return { task: formatTask(after), log, notifications };

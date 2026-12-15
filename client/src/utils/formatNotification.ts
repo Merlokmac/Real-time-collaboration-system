@@ -38,7 +38,8 @@ function buildTargetUrl(item: NotificationItem): string {
 export function formatNotification(item: NotificationItem): FormattedNotification {
   const actorName = item.actor?.name?.trim() || 'Ai đó';
   const projectName = item.project?.name?.trim() || 'dự án';
-  const taskTitle = item.task?.title?.trim() || null;
+  const storedTitle = item.meta?.taskTitle;
+  const taskTitle = (typeof storedTitle === 'string' ? storedTitle.trim() : '') || item.task?.title?.trim() || null;
   const hasTask = Boolean(item.taskId && taskTitle);
   const targetUrl = buildTargetUrl(item);
 
