@@ -73,6 +73,25 @@ describe('Thông báo khi được giao việc', () => {
     expect((await inbox(c.agent)).items).toHaveLength(1);
     expect((await inbox(b.agent)).items).toHaveLength(1);
   });
+
+  it('giữ tên task trong thông báo cũ khi người được giao đã rời dự án', async () => {
+    const { a, b, project, columns } = await setup();
+    const task = await newTask(a.agent, project.id, columns[0].id, { title: '12', assigneeId: b.user.id });
+    const before = await inbox(b.agent);
+    expect(before.items).toHaveLength(1);
+    expect(before.items[0].meta).toMatchObject({ taskTitle: '12' });
+
+    await b.agent.post(`/api/projects/${project.id}/members/leave`).expect(204);
+    const current = await a.agent.get(`/api/projects/${project.id}/tasks/${task.id}`).expect(200);
+    await a.agent
+      .patch(`/api/projects/${project.id}/tasks/${task.id}`)
+      .send({ version: current.body.task.version, title: '123' })
+      .expect(200);
+
+    const after = await inbox(b.agent);
+    expect(after.items).toHaveLength(1);
+    expect(after.items[0].meta).toMatchObject({ taskTitle: '12' });
+  });
 });
 
 describe('Thông báo khi có bình luận', () => {
