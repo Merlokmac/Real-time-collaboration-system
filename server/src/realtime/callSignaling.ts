@@ -1,4 +1,3 @@
-
 import { randomUUID } from 'node:crypto';
 import { Server, type Socket } from 'socket.io';
 
@@ -43,9 +42,7 @@ export function registerCallSignaling(io: Server) {
 
   // Kiểm tra socket có đang tham gia cuộc gọi nào không
   const isBusy = (socketId: string) =>
-    Array.from(calls.values()).some(
-      (call) => call.callerId === socketId || call.calleeId === socketId,
-    );
+    Array.from(calls.values()).some((call) => call.callerId === socketId || call.calleeId === socketId);
 
   // Kết thúc cuộc gọi và giải phóng trạng thái
   function endCall(call: Call, reason: string) {
@@ -288,11 +285,7 @@ export function registerCallSignaling(io: Server) {
       const caller = io.sockets.sockets.get(call.callerId);
       const callee = io.sockets.sockets.get(call.calleeId);
 
-      if (
-        !userId ||
-        caller?.data.userId === userId ||
-        callee?.data.userId === userId
-      ) {
+      if (!userId || caller?.data.userId === userId || callee?.data.userId === userId) {
         endCall(call, 'access_revoked');
       }
     }

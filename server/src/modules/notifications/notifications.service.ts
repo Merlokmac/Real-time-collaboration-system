@@ -1,4 +1,3 @@
-
 import { Prisma } from '@prisma/client';
 import { prisma, type Db } from '../../lib/prisma';
 import { publicUser } from '../../lib/selects';

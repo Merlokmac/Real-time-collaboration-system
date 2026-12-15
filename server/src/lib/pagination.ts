@@ -1,4 +1,3 @@
-
 import { z } from 'zod';
 import { badRequest } from './errors';
 
@@ -14,16 +13,9 @@ interface PageCursor {
 
 function decodeCursor(encoded: string): PageCursor {
   try {
-    const value: unknown = JSON.parse(
-      Buffer.from(encoded, 'base64url').toString('utf8'),
-    );
+    const value: unknown = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
 
-    if (
-      !Array.isArray(value) ||
-      value.length !== 2 ||
-      typeof value[0] !== 'string' ||
-      typeof value[1] !== 'string'
-    ) {
+    if (!Array.isArray(value) || value.length !== 2 || typeof value[0] !== 'string' || typeof value[1] !== 'string') {
       throw new Error('Invalid cursor');
     }
 
@@ -51,10 +43,7 @@ export function pageCursorWhere(cursor?: string) {
   const { createdAt, id } = decodeCursor(cursor);
 
   return {
-    OR: [
-      { createdAt: { lt: createdAt } },
-      { createdAt, id: { lt: id } },
-    ],
+    OR: [{ createdAt: { lt: createdAt } }, { createdAt, id: { lt: id } }],
   };
 }
 
@@ -64,9 +53,8 @@ export function toPage<T extends { id: string; createdAt: Date }>(rows: T[], lim
   const items = hasMore ? rows.slice(0, limit) : rows;
   const last = items[items.length - 1];
 
-  const nextCursor = hasMore && last
-    ? Buffer.from(JSON.stringify([last.createdAt.toISOString(), last.id])).toString('base64url')
-    : null;
+  const nextCursor =
+    hasMore && last ? Buffer.from(JSON.stringify([last.createdAt.toISOString(), last.id])).toString('base64url') : null;
 
   return { items, nextCursor };
 }

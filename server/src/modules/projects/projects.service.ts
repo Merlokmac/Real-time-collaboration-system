@@ -1,4 +1,3 @@
-
 import { prisma } from '../../lib/prisma';
 import { badRequest, notFound } from '../../lib/errors';
 import type { Ctx } from '../../middlewares/auth';

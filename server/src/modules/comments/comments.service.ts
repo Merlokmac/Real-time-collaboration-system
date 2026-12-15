@@ -1,4 +1,3 @@
-
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { publicUser } from '../../lib/selects';
@@ -73,9 +72,7 @@ async function resolveMentions(projectId: string, body: CommentInput): Promise<s
 
   return members
     .filter(
-      ({ user }) =>
-        nameCounts.get(user.name.toLocaleLowerCase('vi')) === 1 &&
-        textMentions(body.content, user.name),
+      ({ user }) => nameCounts.get(user.name.toLocaleLowerCase('vi')) === 1 && textMentions(body.content, user.name),
     )
     .map((m) => m.userId);
 }
@@ -156,14 +153,16 @@ export async function createComment(
       taskId,
       meta: { preview: input.content.slice(0, 80) },
     })),
-    ...recipients.filter((id) => id && !mentions.includes(id)).map((userId) => ({
-      userId,
-      actorId: ctx.userId,
-      type: 'comment.created' as const,
-      projectId,
-      taskId,
-      meta: { preview: input.content.slice(0, 80) },
-    })),
+    ...recipients
+      .filter((id) => id && !mentions.includes(id))
+      .map((userId) => ({
+        userId,
+        actorId: ctx.userId,
+        type: 'comment.created' as const,
+        projectId,
+        taskId,
+        meta: { preview: input.content.slice(0, 80) },
+      })),
   ]);
 
   await publishNotifications(notifications);
@@ -178,8 +177,7 @@ async function loadOwnComment(ctx: Ctx, projectId: string, taskId: string, comme
 
   if (comment.authorId !== ctx.userId) {
     const isOwner =
-      allowOwner &&
-      (await prisma.projectMember.count({ where: { projectId, userId: ctx.userId, role: 'OWNER' } })) > 0;
+      allowOwner && (await prisma.projectMember.count({ where: { projectId, userId: ctx.userId, role: 'OWNER' } })) > 0;
     if (!isOwner) throw forbidden('Bạn chỉ được thao tác với bình luận của mình');
   }
   return comment;

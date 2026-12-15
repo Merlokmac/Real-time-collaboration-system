@@ -1,4 +1,3 @@
-
 // Tên sự kiện server phát qua Socket.IO, cần thống nhất với client
 export const ServerEvents = {
   projectUpdated: 'project:updated',

@@ -1,4 +1,3 @@
-
 import { Router } from 'express';
 import { requireAuth } from './middlewares/auth';
 import { requireProjectMember } from './middlewares/projectAccess';

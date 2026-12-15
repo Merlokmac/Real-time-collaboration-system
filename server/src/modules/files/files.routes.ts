@@ -1,4 +1,3 @@
-
 import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
 import { ctxOf } from '../../middlewares/auth';
@@ -48,20 +47,20 @@ filesRouter.get('/:fileId/download', async (req, res, next) => {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
-  res.download(info.path, info.filename, {
-    headers: { 'Content-Type': info.mimeType },
-  }, (err) => {
-    if (err && !res.headersSent) next(err);
-  });
+  res.download(
+    info.path,
+    info.filename,
+    {
+      headers: { 'Content-Type': info.mimeType },
+    },
+    (err) => {
+      if (err && !res.headersSent) next(err);
+    },
+  );
 });
 
 filesRouter.delete('/:fileId', async (req, res) => {
-  await deleteFile(
-    ctxOf(req),
-    projectIdOf(req),
-    String(req.params.fileId),
-    req.membership?.role === 'OWNER',
-  );
+  await deleteFile(ctxOf(req), projectIdOf(req), String(req.params.fileId), req.membership?.role === 'OWNER');
 
   res.status(204).end();
 });

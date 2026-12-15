@@ -1,4 +1,3 @@
-
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 
@@ -324,12 +323,7 @@ export function attachSocketIO(server: HttpServer) {
       const projectId = payload?.projectId;
       const taskId = payload?.taskId;
 
-      if (
-        typeof projectId !== 'string' ||
-        !projectId.trim() ||
-        typeof taskId !== 'string' ||
-        !taskId.trim()
-      ) {
+      if (typeof projectId !== 'string' || !projectId.trim() || typeof taskId !== 'string' || !taskId.trim()) {
         return;
       }
 
@@ -359,11 +353,7 @@ export function attachSocketIO(server: HttpServer) {
     socket.on('chat:typing', (payload: { projectId?: string; typing?: boolean }) => {
       const projectId = payload?.projectId;
 
-      if (
-        typeof projectId !== 'string' ||
-        !projectId.trim() ||
-        typeof payload?.typing !== 'boolean'
-      ) {
+      if (typeof projectId !== 'string' || !projectId.trim() || typeof payload?.typing !== 'boolean') {
         return;
       }
 
