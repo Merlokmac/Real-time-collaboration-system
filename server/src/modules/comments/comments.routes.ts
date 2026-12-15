@@ -1,4 +1,3 @@
-
 import { Router } from 'express';
 import { z } from 'zod';
 import { cursorQuery } from '../../lib/pagination';
@@ -23,11 +22,13 @@ commentsRouter.get('/', async (req, res) => {
 });
 
 commentsRouter.post('/', async (req, res) => {
-  const body = z.object({
-    content,
-    mentions,
-    clientId: z.string().min(1).max(64).optional(),
-  }).parse(req.body);
+  const body = z
+    .object({
+      content,
+      mentions,
+      clientId: z.string().min(1).max(64).optional(),
+    })
+    .parse(req.body);
 
   const { comment, created } = await comments.createComment(ctxOf(req), projectIdOf(req), ids(req).taskId, body);
   res.status(created ? 201 : 200).json({ comment });

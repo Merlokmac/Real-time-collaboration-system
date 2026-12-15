@@ -1,4 +1,3 @@
-
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 
@@ -6,6 +5,7 @@ import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { getSessionUserId } from '../lib/session';
 import { setRealtimeBridge } from './bridge';
+import { registerCallSignaling } from './callSignaling';
 import { revokeYjsConnections } from './yjs';
 import { projectRoom, userRoom } from './events';
 
@@ -27,6 +27,9 @@ export function attachSocketIO(server: HttpServer) {
       credentials: true,
     },
   });
+
+  // Đăng ký signaling cho cuộc gọi WebRTC 1-1
+  const { revokeCalls } = registerCallSignaling(io);
 
   // Lưu trạng thái chỉnh sửa và yêu cầu đang chờ theo từng socket
   const editingSessions = new Map<string, Map<string, EditingSession>>();
@@ -320,12 +323,7 @@ export function attachSocketIO(server: HttpServer) {
       const projectId = payload?.projectId;
       const taskId = payload?.taskId;
 
-      if (
-        typeof projectId !== 'string' ||
-        !projectId.trim() ||
-        typeof taskId !== 'string' ||
-        !taskId.trim()
-      ) {
+      if (typeof projectId !== 'string' || !projectId.trim() || typeof taskId !== 'string' || !taskId.trim()) {
         return;
       }
 
@@ -355,11 +353,7 @@ export function attachSocketIO(server: HttpServer) {
     socket.on('chat:typing', (payload: { projectId?: string; typing?: boolean }) => {
       const projectId = payload?.projectId;
 
-      if (
-        typeof projectId !== 'string' ||
-        !projectId.trim() ||
-        typeof payload?.typing !== 'boolean'
-      ) {
+      if (typeof projectId !== 'string' || !projectId.trim() || typeof payload?.typing !== 'boolean') {
         return;
       }
 
@@ -432,6 +426,8 @@ export function attachSocketIO(server: HttpServer) {
     },
 
     revokeAccess(projectId, userId) {
+      // Kết thúc cuộc gọi của thành viên bị thu hồi quyền
+      revokeCalls(projectId, userId);
       // Dừng trạng thái chỉnh sửa của thành viên bị xóa
       for (const peer of io.sockets.sockets.values()) {
         if (peer.data.userId === userId) {
@@ -462,6 +458,8 @@ export function attachSocketIO(server: HttpServer) {
     },
 
     closeProject(projectId) {
+      // Kết thúc tất cả cuộc gọi trong dự án
+      revokeCalls(projectId);
       // Dừng trạng thái chỉnh sửa trong project bị đóng
       for (const peer of io.sockets.sockets.values()) {
         stopEditing(peer, projectId);

@@ -44,6 +44,7 @@ import { MembersPanel } from '../components/members/MembersPanel';
 import { ProjectSettingsModal } from '../components/project/ProjectSettingsModal';
 import { ProjectStatsModal } from '../components/project/ProjectStatsModal';
 import { TaskDetail } from '../components/task/TaskDetail';
+import { VideoCallPanel } from '../components/video/VideoCallPanel';
 import { useAuth } from '../hooks/useAuth';
 import { useBoard } from '../hooks/useBoard';
 import { useCollapsedColumns } from '../hooks/useCollapsedColumns';
@@ -691,6 +692,9 @@ export function BoardPage() {
       )}
 
       <QuickEditToast toast={quickEditToast} onOpenTask={openTaskById} onDismiss={dismissQuickEditToast} />
+
+      {/* Video calling for this project */}
+      <VideoCallPanel key={projectId} projectId={projectId} />
 
       {moveError && (
         <div className={styles.toast} role="alert">
