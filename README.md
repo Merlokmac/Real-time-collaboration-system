@@ -6,8 +6,6 @@ Hệ thống quản lý nhiều dự án bằng bảng Kanban, cộng tác thờ
 
 **Bản demo:** https://kanban-it4409.pages.dev
 
-> Backend chạy trên gói miễn phí của Render nên tự ngủ sau 15 phút không có ai dùng. Lần mở đầu tiên có thể chờ khoảng 1 phút; mở trước https://kanban-it4409.pages.dev/api/health để đánh thức. Bản demo có database riêng, không có tài khoản mẫu: hãy tự đăng ký.
-
 ## Tính năng
 
 - **Tài khoản:** đăng ký, đăng nhập bằng cookie phiên, hồ sơ, ảnh đại diện, đổi mật khẩu, quản lý phiên đăng nhập.
@@ -95,7 +93,7 @@ Chi tiết và lỗi thường gặp: [`server/README.md`](server/README.md), [`
 
 ## Deploy
 
-Bản demo dùng Cloudflare Pages (frontend) + Render (backend, Postgres), đều miễn phí và không cần thẻ. Các bước đầy đủ: [`client/docs/deploy-cloudflare-render.md`](client/docs/deploy-cloudflare-render.md).
+Bản demo dùng Cloudflare Pages (frontend) + Render (backend, Postgres). Các bước đầy đủ: [`client/docs/deploy-cloudflare-render.md`](client/docs/deploy-cloudflare-render.md).
 
 Cập nhật bản demo:
 
